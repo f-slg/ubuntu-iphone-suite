@@ -1,206 +1,391 @@
-# 🚀 Ubuntu ↔ iPhone Pocket Suite
+# ubuntu-iphone-suite <img src="assets/icons/herdr-pocket-512.png" align="right" height="108" alt="Logotipo de ubuntu-iphone-suite" />
 
-> **Ecosistema completo de integración bidireccional entre Linux (Ubuntu Workstation) y iPhone (iOS 17–27+)** — sin `root` para los túneles CoreDevice, con **7 aplicaciones móviles instalables a pantalla completa** en iOS (`.mobileconfig` WebClips + PWA Retina), **Espejo interactivo de pantalla/audio/portapapeles**, **Simulador GPS 3D por calles** y **acceso remoto global 4G/5G con Tailscale**.
+**Plano de control local, instrumentación CoreDevice en espacio de usuario y aplicaciones web aisladas entre Ubuntu y iOS.**
 
-![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%20%7C%2026.04%20LTS-E95420?logo=ubuntu&logoColor=white)
-![iOS](https://img.shields.io/badge/iOS-17%20--%2027%2B-000000?logo=apple&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.11%2B%20%7C%20FastAPI-3776AB?logo=python&logoColor=white)
-![R](https://img.shields.io/badge/R-4.x%20%7C%20ggplot2%20%7C%20Quarto-276DC3?logo=r&logoColor=white)
-![FHIR](https://img.shields.io/badge/HL7-FHIR%20R4-E11D48)
-![License](https://img.shields.io/badge/Licencia-MIT-22C55E)
+<!-- badges: start -->
+[![Ubuntu 24.04 | 26.04](https://img.shields.io/badge/Ubuntu-24.04%20%7C%2026.04-0F2233.svg)](https://ubuntu.com/)
+[![iOS 17–27+](https://img.shields.io/badge/iOS-17%20a%2027%2B-0F2233.svg)](https://developer.apple.com/documentation/coredevice)
+[![CoreDevice RSD](https://img.shields.io/badge/transporte-Userspace%20RSD-2a78d6.svg)](#emparejamiento-de-coredevice-sin-privilegios)
+[![FHIR R4](https://img.shields.io/badge/HL7-FHIR%20R4-0F2233.svg)](https://hl7.org/fhir/R4/)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+<!-- badges: end -->
 
----
+**ubuntu-iphone-suite** integra una estación de trabajo Ubuntu con un dispositivo
+iOS mediante dos planos complementarios: un conjunto de servicios HTTP y
+WebSocket gestionados por `systemd --user` que se aprovisionan en el iPhone como
+aplicaciones a pantalla completa (`com.apple.webClip.managed`), y un canal de
+instrumentación hacia `CoreDevice` y `DVTInstruments` sobre túneles `RemotePairing`
+en espacio de usuario, sin requerir `root` ni demonios privilegiados en el anfitrión.
 
-## 📱 Galería de Aplicaciones de la Suite
+El sistema cubre supervisión remota de sesiones de terminal (**Herdr**),
+conducción de presentaciones **Quarto RevealJS** con votación por QR, edición
+remota del árbol de repositorios Git mediante `code-server`, ejecución aislada
+de guiones de **R** con captura gráfica a 200 DPI, transferencia directa de
+archivos y portapapeles entre ambos sistemas, telemetría del anfitrión Linux,
+inspección de recursos **HL7 FHIR R4**, simulación geoespacial sobre red vial y
+transmisión interactiva de pantalla y audio HEVC/AAC-ELD desde iOS hacia el
+escritorio GNOME.
 
-Todas las aplicaciones móviles se instalan **de golpe en 1 solo toque** en la pantalla de inicio del iPhone mediante un perfil de configuración estándar de Apple (`/instalar-apps.mobileconfig`), abriendo **100 % a pantalla completa sin barras de Safari** y con íconos Retina RGB nativos:
+Todos los procesos operan bajo el identificador del usuario local y comparten un
+único material criptográfico generado en el primer arranque. El acceso puede
+limitarse a la red de área local o extenderse sobre una interfaz WireGuard
+punto a punto (**Tailscale**, `100.64.0.0/10`) sin abrir puertos en el
+encaminador doméstico.
 
-| Ícono | Aplicación | Puerto / Ruta | Propósito principal |
-| :---: | :--- | :--- | :--- |
-| <img src="assets/icons/herdr-pocket-180.png" width="62" alt="Herdr Pocket" /> | **Herdr Pocket & Modo Cátedra** | `:8788/` | Control móvil de terminales y agentes IA (**Herdr**), `git diff`, agentes de respaldo, control remoto de presentaciones **Quarto RevealJS**, puntero láser y encuestas QR en vivo para estudiantes. |
-| <img src="assets/icons/vscode-180.png" width="62" alt="VS Code Mobile" /> | **VS Code Mobile** | `:8795/` | Tu **Visual Studio Code** local completo en Safari/PWA sobre HTTP LAN y Tailscale (sin bloqueo `WebCrypto`), compartiendo tus extensiones de escritorio y detección automática multi-repositorio Git. |
-| <img src="assets/icons/drop-180.png" width="62" alt="Ubuntu Drop" /> | **Ubuntu Drop** | `:8796/drop` | *"AirDrop"* privado iPhone ↔ Ubuntu: envío múltiple de fotos, cámara en directo, PDFs y audios; descarga/compartición nativa hacia WhatsApp/Archivos; y **portapapeles bidireccional en vivo** (`Ctrl+V`). |
-| <img src="assets/icons/r-180.png" width="62" alt="R Pocket Lab" /> | **R Pocket Lab** | `:8796/r` | Consola interactiva de **R** conectada a tu estación Ubuntu con renderizado de gráficos **Retina HD (200 DPI)** (`ggplot2`, `geoecu`, `pobecu`, `fhirviews`) listos para guardar o compartir desde el celular. |
-| <img src="assets/icons/deck-180.png" width="62" alt="Ubuntu Deck" /> | **Ubuntu Stream Deck & Monitor** | `:8796/deck` | Telemetría en tiempo real por WebSocket (CPU, RAM, Disco, Red KB/s, Audio %, Temperatura y Top Procesos) + botonera táctil tipo *Stream Deck* (volumen, bloqueo de PC, despertar/apagar pantalla y avisos). |
-| <img src="assets/icons/gps3d-180.png" width="62" alt="GPS 3D Pocket" /> | **iOS GPS Map 3D** | `:8765/` | Simulador GPS 3D estilo videojuego con **MapLibre GL**, ruteo real por calles (**OSRM**), buscador **Photon**, planificador Origen (A) → Destino (B), joystick táctil, patrullaje e itinerarios por Wi-Fi o USB. |
-| <img src="assets/icons/fhir-180.png" width="62" alt="FHIR Pocket" /> | **FHIR Pocket R4** | `:8796/fhir` | Inspector táctil **HL7 FHIR R4**: consultas sin problemas CORS a servidores HAPI/SMART/localhost, explorador de solo lectura de recursos JSON locales y validador estructural clínico. |
-| <img src="assets/icons/tailscale-512.png" width="62" alt="iPhone Mirroring & Tailscale" /> | **iPhone Mirroring & Acceso 4G/5G** | `:8790/` + Mesh VPN | Espejo interactivo de pantalla LCD (HEVC 60 fps), audio estéreo AAC-ELD, control táctil/teclado y portapapeles universal en Ubuntu + lanzador de escritorio para roaming global 4G/5G vía **Tailscale**. |
+[Arquitectura](#arquitectura-y-planos-de-transporte) ·
+[Componentes](#componentes-y-puertos) ·
+[Protocolos y diseño](#decisiones-de-diseño-y-protocolos) ·
+[Instalación](#instalación) ·
+[Emparejamiento iOS](#emparejamiento-de-coredevice-sin-privilegios) ·
+[Seguridad y límites](#modelo-de-seguridad-alcance-y-límites)
 
----
+```mermaid
+flowchart TB
+    accTitle: Arquitectura general y planos de transporte de ubuntu-iphone-suite
+    accDescr: Separa el plano de aplicaciones web sobre HTTP y WebSocket del plano de instrumentacion CoreDevice sobre tuneles RemotePairing en espacio de usuario.
+    subgraph IPHONE["Dispositivo iOS (LAN RFC 1918 o Tailscale 100.64.0.0/10)"]
+        direction TB
+        WEBCLIPS["7 WebClips en SpringBoard<br/>Ejecución standalone sin cromo de Safari"]
+        COREDEV["Subsistemas iOS<br/>RemotePairing · DVTInstruments · dtremotedisplayd"]
+    end
 
-## 🏗️ Arquitectura del Sistema
+    subgraph UBUNTU["Estación Ubuntu (Espacio de usuario · systemd --user)"]
+        direction TB
+        subgraph SERVICIOS["Plano de servicios web y WebSocket"]
+            HP["herdr-pocket.service<br/>0.0.0.0:8788 · FastAPI"]
+            VS["vscode-mobile.service<br/>0.0.0.0:8795 · code-server"]
+            UPS["ubuntu-pocket-suite.service<br/>0.0.0.0:8796 · FastAPI"]
+            GPSWEB["ios-gps-map.service<br/>0.0.0.0:8765 · FastAPI + MapLibre"]
+        end
+
+        subgraph RECURSOS["Subsistemas locales del anfitrión"]
+            HERDR["CLI hc · Sesiones PTY<br/>Quarto RevealJS"]
+            RPROC["Rscript --vanilla<br/>Dispositivo PNG 200 DPI"]
+            HOST["PipeWire wpctl · loginctl<br/>D-Bus GNOME · Portapapeles X11/Wayland"]
+            STORAGE["~/UbuntuDrop · Árbol Git local<br/>Muestras FHIR R4 (solo lectura)"]
+        end
+
+        subgraph TUNELES["Plano de instrumentación iOS (pymobiledevice3 userspace)"]
+            GPSTUN["UserspaceRsdTunnel<br/>LocationSimulation + latido 7 s"]
+            MIRROR["core-device display serve-web<br/>127.0.0.1:8790 · RTP/HEVC + IndigoHID"]
+        end
+    end
+
+    WEBCLIPS <-->|"HTTP / WS + Cookie HMAC"| HP
+    WEBCLIPS <-->|"HTTP / WS + Argon2 Cookie"| VS
+    WEBCLIPS <-->|"HTTP / WS + Cookie HMAC"| UPS
+    WEBCLIPS <-->|"HTTP / WS + Cookie HMAC"| GPSWEB
+
+    HP <--> HERDR
+    VS <--> STORAGE
+    UPS <--> RPROC
+    UPS <--> HOST
+    UPS <--> STORAGE
+    GPSWEB <--> GPSTUN
+
+    GPSTUN <-->|"TCP/IPv6 RSD sin root (Wi-Fi o USB)"| COREDEV
+    MIRROR <-->|"UDP RTP/HEVC + AAC-ELD + Pasteboard"| COREDEV
+```
+
+## Componentes y puertos
+
+La suite divide las responsabilidades en cuatro demonios persistentes bajo
+`systemd --user` y un servicio bajo demanda para la captura de pantalla del
+iPhone, evitando acoplar el fallo o reinicio de un subsistema con el resto.
+
+| Unidad o módulo | Dirección y puerto | Ruta en iOS | Función técnica |
+|---|---|---|---|
+| **`herdr-pocket.service`** | `0.0.0.0:8788` | `/` | Pasarela hacia el binario `hc` (lectura de búfer PTY sin secuencias ANSI, inyección de texto y teclas, `git diff`), sincronización WebSocket con visor RevealJS (`/projector`), encuestas públicas (`/vote`) y emisor del perfil XML `/instalar-apps.mobileconfig`. |
+| **`vscode-mobile.service`** | `0.0.0.0:8795` | `/` | Instancia autónoma de `code-server` sobre HTTP con persistencia de sesión por cookie firmada (90 días), detección recursiva de subcarpetas Git y reutilización del directorio local `~/.vscode/extensions`. |
+| **`ubuntu-pocket-suite.service`** | `0.0.0.0:8796` | `/drop` | Recepción multiparte por bloques hacia `~/UbuntuDrop/Recibidos`, descarga confinada de directorios de usuario e intercambio con la selección primaria del portapapeles gráfico. |
+| **`ubuntu-pocket-suite.service`** | `0.0.0.0:8796` | `/r` | Evaluación de expresiones R en subprocesos efímeros `Rscript --vanilla`, captura automática de múltiples páginas gráficas en PNG (`1560 x 1080`, 200 DPI) y retorno de salida estándar y diagnósticos. |
+| **`ubuntu-pocket-suite.service`** | `0.0.0.0:8796` | `/deck` | Difusión periódica (`1.6 s`) de contadores `psutil` (CPU, memoria virtual, E/S de red, sensores térmicos, procesos por UID) y despacho de órdenes hacia `wpctl`, `loginctl` y `org.gnome.ScreenSaver`. |
+| **`ubuntu-pocket-suite.service`** | `0.0.0.0:8796` | `/fhir` | Cliente intermediario HTTP para servidores **HL7 FHIR R4** (evita restricciones CORS en WebKit), extractor de codificaciones clínicas, lector sin escritura de recursos JSON locales y comprobador estructural R4. |
+| **`ios-gps-map.service`** | `0.0.0.0:8765` | `/` | Motor cartográfico 3D (**MapLibre GL**), cálculo de rutas viales (**OSRM**) y geocodificación (**Photon**) conectado al servicio DVT `LocationSimulation`. Exime de PIN a `127.0.0.1` y lo exige en interfaces de red. |
+| **`iphone-mirror` (bajo demanda)** | `127.0.0.1:8790` | Solo escritorio | Desempaquetado RFC 7798 RTP/HEVC hacia WebCodecs en navegador local, decodificación de audio AAC-ELD a PCM 48 kHz estéreo, inyección táctil/teclado vía `IndigoHID` y sincronización de `PasteboardService`. |
+
+## Decisiones de diseño y protocolos
+
+### 1. Autenticación compartida y aprovisionamiento iOS (`.mobileconfig`)
+
+En lugar de instalar siete accesos manuales desde Safari —donde iOS suele
+degradar íconos SVG a capturas en miniatura o perder parámetros de consulta—, el
+servicio `herdr-pocket` construye dinámicamente un perfil de configuración XML
+(`Content-Type: application/x-apple-aspen-config`) con siete cargas útiles de
+tipo `com.apple.webClip.managed`. Cada carga incorpora en binario (`<data>`) su
+ícono PNG RGB opaco de `180 x 180` píxeles (`Precomposed = true`, sin canal alfa
+perimetral para evitar fondos negros al aplicar la máscara de SpringBoard),
+activa `FullScreen = true` y fija la URL con el anfitrión desde el cual se
+solicitó la descarga (IP LAN o IP Tailscale).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Boot as Primer arranque (herdr-pocket)
+    participant Cfg as ~/herdr-pocket/config.json
+    participant Safari as Safari en iOS
+    participant Profile as Ajustes iOS (ProfileService)
+    participant Suite as Servicios (:8765, :8788, :8796)
+    participant VSC as code-server (:8795)
+
+    Boot->>Cfg: Genera token CSPRNG (256 bits) y PIN de 6 dígitos
+    Safari->>Suite: GET /instalar-apps.mobileconfig (Host: IP_LAN o IP_Tailscale)
+    Suite->>Cfg: Lee credenciales e íconos PNG RGB (180x180)
+    Suite-->>Safari: XML Plist (7 payloads com.apple.webClip.managed)
+    Safari->>Profile: Descarga e instalación del perfil por el usuario
+    Profile->>Profile: Registra 7 WebClips fullscreen en SpringBoard
+    Profile->>Suite: Apertura de WebClip con ?token=<CSPRNG>
+    Suite->>Suite: Valida hmac.compare_digest y emite Set-Cookie (90 días)
+    Profile->>VSC: Apertura de WebClip VS Code
+    VSC->>Cfg: Lee mismo PIN de 6 dígitos vía $PASSWORD
+    VSC-->>Profile: Emite Set-Cookie code-server-session (Argon2, 90 días)
+```
+
+### 2. Restricción de `SecureContext` en WebKit y elección de `code-server`
+
+El servidor oficial `code serve-web` (`vscode-reh-web`) cifra su módulo
+WebAssembly de validación de protocolo (`vsda_bg.wasm`) y exige que el navegador
+lo descifre durante el saludo WebSocket mediante `window.crypto.subtle`
+(AES-CBC). Conforme a la especificación W3C Web Cryptography API, WebKit en iOS
+expone `crypto.subtle` únicamente en contextos seguros (`https://` o
+`localhost`). Al acceder por una dirección IP privada en texto claro
+(`http://192.168.x.x` o `http://100.x.y.z`), `crypto.subtle` queda indefinido,
+la firma del desafío falla y el servidor rechaza el cliente con
+`Unauthorized client refused`.
+
+Para evitar la instalación manual de autoridades certificadoras raíz en el
+almacén de confianza de iOS (donde `NSURLSessionWebSocketTask` bloquea
+conexiones `wss://` con certificados autofirmados no confiables), el módulo
+`vscode-mobile` emplea la distribución autónoma de código abierto `code-server`,
+cuya negociación WebSocket se apoya en cookies HTTP firmadas con Argon2 y opera
+sin errores sobre HTTP en redes locales o túneles WireGuard.
+
+### 3. Transmisión HEVC y arbitraje de sensores en `dtremotedisplayd`
+
+A partir de iOS 27, el servicio `com.apple.coredevice.displayservice` permite
+negociar flujos de video RTP/HEVC y audio del sistema AAC-ELD sobre el túnel
+IPv6 de `RemotePairing`. Por política de seguridad del sistema operativo de
+Apple (documentada en *Xcode Device Hub*, código de error `9022`), mientras
+`dtremotedisplayd` mantiene activa una sesión de observación remota, iOS
+inhabilita el acceso de las aplicaciones locales a los sensores de cámara y
+micrófono.
+
+Si el usuario cierra únicamente la pestaña del navegador en Ubuntu dejando vivo
+el proceso `pymobiledevice3`, el teléfono permanece en estado observado y la
+cámara continúa bloqueada. Para resolverlo de forma determinista,
+`apps/iphone-mirror/launch-desktop.sh` ejecuta Chromium con un directorio de
+perfil dedicado (`--user-data-dir`), reteniendo el proceso en primer plano y
+registrando una trampa POSIX (`trap ... EXIT INT TERM`). En el instante en que
+la ventana se cierra, el guion envía `SIGINT` al servidor de streaming, lo que
+dispara la llamada XPC `com.apple.coredevice.feature.stopmediastream`
+(`stopAll = true`), libera la aserción de auditoría en `dtremotedisplayd` y
+restablece de inmediato la cámara del iPhone.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Launcher as launch-desktop.sh
+    participant Stream as pymobiledevice3 serve-web (:8790)
+    participant Chrome as Ventana Chromium (--user-data-dir aislado)
+    participant iOS as iOS dtremotedisplayd
+
+    Launcher->>Stream: Inicia túnel RemotePairing en segundo plano
+    Stream->>iOS: XPC startmediastream (video HEVC + audio AAC-ELD)
+    Note over iOS: iOS activa observación remota<br/>Cámara y micrófono locales bloqueados (código 9022)
+    iOS-->>Stream: Flujo UDP RTP/HEVC + AAC-ELD
+    Launcher->>Chrome: Abre --app=http://127.0.0.1:8790/ (proceso bloqueante)
+    Chrome->>Stream: Suscripción chunked -> decodificador WebCodecs + IndigoHID
+    Note over Chrome: El usuario cierra la ventana (X)
+    Chrome-->>Launcher: Fin del proceso Chromium -> dispara trap EXIT
+    Launcher->>Stream: Señal SIGINT (stop.sh)
+    Stream->>iOS: XPC stopmediastream (stopAll: true)
+    Note over iOS: stopRemoteObservation<br/>Cámara y micrófono liberados de inmediato
+```
+
+### 4. Simulación geoespacial y latido del túnel `RemotePairing`
+
+El controlador `GPSController` en `apps/ios-gps-map/server.py` establece un
+túnel `UserspaceRsdTunnel` sobre USB (`usbmuxd`) o Wi-Fi (`CoreDeviceTunnelProxy`
+/ `RemotePairing`). En transporte inalámbrico, el par TCP subyacente de iOS
+cierra las conexiones inactivas transcurridos aproximadamente 15 a 20 segundos
+cuando el vehículo simulado permanece estacionado (`0 km/h`). Para impedir esa
+desconexión sin saturar el bus XPC, el servidor combina una cola coalescente de
+coordenadas de alta frecuencia con un lazo asíncrono de latido cada `7.0 s` que
+verifica la vivacidad de `_transport_watcher`, mide la latencia de ida y vuelta
+DVT y reinyecta la posición actual o reconecta transparentemente la sesión.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Desconectado
+    Desconectado --> Descubrimiento: Inicio o reconexión solicitada
+    Descubrimiento --> MontajeDDI: USB usbmuxd o Bonjour _remoted._tcp localizado
+    Descubrimiento --> Desconectado: Tiempo agotado / dispositivo fuera de red
+    MontajeDDI --> TunelActivo: auto_mount() + UserspaceRsdTunnel + LocationSimulation
+
+    state TunelActivo {
+        [*] --> EnEspera
+        EnEspera --> EnvioCoalescente: Evento de movimiento (joystick / ruta OSRM)
+        EnvioCoalescente --> EnEspera: DVT set(lat, lon) confirmado
+        EnEspera --> LatidoKeepAlive: Temporizador 7.0 s sin movimiento
+        LatidoKeepAlive --> EnEspera: Reenvío de posición + telemetría RTT (ms)
+    }
+
+    TunelActivo --> Descubrimiento: Excepción de transporte o watcher finalizado
+    TunelActivo --> UbicacionReal: Acción clear_location() (restaura GPS físico)
+    UbicacionReal --> EnEspera: Nueva coordenada recibida
+```
+
+### 5. Ejecución aislada de R, pasarela de archivos e inspección FHIR R4
+
+Los cuatro módulos alojados en `apps/ubuntu-pocket-suite/server.py` comparten
+proceso FastAPI pero aíslan sus efectos laterales:
 
 ```mermaid
 flowchart LR
-    subgraph iPhone["📱 iPhone (Wi-Fi Local o 4G/5G Tailscale)"]
-        PWA1["🤖 Herdr Pocket & Cátedra"]
-        PWA2["💻 VS Code Mobile"]
-        PWA3["⚡ Ubuntu Drop"]
-        PWA4["📊 R Pocket Lab"]
-        PWA5["🖥️ Ubuntu Deck"]
-        PWA6["🕹️ GPS 3D Pocket"]
-        PWA7["🏥 FHIR Pocket R4"]
-        IOSD["📡 CoreDevice / DVT / DisplayService"]
-    end
+    accTitle: Procesamiento interno de los cuatro módulos de ubuntu-pocket-suite
+    accDescr: Muestra el flujo de entrada y aislamiento en disco o subprocesos para Ubuntu Drop, R Pocket Lab, Ubuntu Deck y FHIR Pocket.
+    REQ["Solicitud autenticada<br/>(:8796)"] --> ROUTER{"Ruta"}
 
-    subgraph Ubuntu["🐧 Ubuntu Workstation (systemd --user sin sudo)"]
-        HP["herdr-pocket.service (:8788)"]
-        VS["vscode-mobile.service (:8795)"]
-        UPS["ubuntu-pocket-suite.service (:8796)"]
-        GPS["ios-gps-map.service (:8765)"]
-        MIR["iphone-mirror (:8790)"]
-
-        HC["Terminales Herdr (Claude / Codex / Agy)"]
-        RENG["Motor R + ggplot2 / Quarto"]
-        FS["~/UbuntuDrop & Repositorios Git"]
-    end
-
-    PWA1 <-->|"HTTP + WS (PIN / Token)"| HP
-    PWA2 <-->|"code-server 4.x"| VS
-    PWA3 & PWA4 & PWA5 & PWA7 <-->|"HTTP + WS"| UPS
-    PWA6 <-->|"HTTP + WS"| GPS
-
-    HP <--> HC
-    UPS <--> RENG
-    UPS <--> FS
-    VS <--> FS
-
-    GPS <-->|"Túnel Userspace RemotePairing Wi-Fi / USB"| IOSD
-    MIR <-->|"HEVC RTP + Audio + IndigoHID + Pasteboard"| IOSD
+    ROUTER -->|"/api/drop/*"| DROP["Validación Path.resolve()<br/>Escritura por bloques 512 KB<br/>Puente Tkinter clipboard"]
+    ROUTER -->|"/api/r/run"| RRUN["Directorio temporal efímero<br/>Rscript --vanilla wrapper.R<br/>Captura plot_%03d.png (200 DPI)"]
+    ROUTER -->|"/ws/deck"| DECK["Muestreo psutil asíncrono<br/>wpctl / loginctl / D-Bus<br/>Filtro estricto por UID real"]
+    ROUTER -->|"/api/fhir/*"| FHIR["Proxy HTTP sin CORS<br/>Escáner JSON solo lectura<br/>Validador estructural R4"]
 ```
 
----
+En **R Pocket Lab**, cada ejecución crea un directorio temporal independiente,
+abre un dispositivo gráfico `grDevices::png` a `1560 x 1080` píxeles (200 DPI),
+analiza sintácticamente el código con `parse()` y evalúa expresión por expresión
+mediante `withVisible(eval(...))` para imprimir de forma automática objetos
+`ggplot` o tablas visibles sin requerir llamadas explícitas a `print()`, con un
+límite duro de ejecución de 45 segundos. En **FHIR Pocket**, el escáner local de
+repositorios recorre directorios con nombres asociados a FHIR exclusivamente en
+modo lectura para cargar ejemplos `Bundle`, `Patient` u `Observation` sin tocar
+el árbol de trabajo de Git.
 
-## ✨ Detalle de los 8 Módulos
+## Instalación
 
-### 1. 🤖 Herdr Pocket & Modo Cátedra (`apps/herdr-pocket`, puerto `8788`)
-- **Orquestación móvil de agentes IA:** visualiza todas tus terminales activas en **Herdr**, filtra terminales bloqueadas esperando confirmación, inspecciona la salida limpia en tiempo real, envía `▶ Continua` (con `--force` automático en diálogos interactivos), envía teclas rápidas (`Enter`, `↑`, `↓`, `1`, `Esc`), revisa `git status` / `git diff` coloreado y lanza agentes de respaldo en el mismo directorio.
-- **Modo Cátedra (Control Docente):** escanea automáticamente presentaciones `.html` y `.qmd` de **Quarto RevealJS**, abre el visor `/projector` en el monitor/proyector de Ubuntu, sincroniza notas del orador tipo teleprompter con cronómetro en tu iPhone, ofrece **puntero láser virtual** al deslizar el dedo y lanza **encuestas en vivo con código QR (`/vote`)** para que los estudiantes voten desde sus celulares.
-- **Alertas Push (`ntfy`) e Instalador `.mobileconfig`:** envía notificaciones push cuando un agente se detiene y genera dinámicamente el paquete `ubuntu-apps.mobileconfig` con las 7 apps preautenticadas.
+La instalación despliega copias operativas independientes en el directorio
+personal del usuario (`~/herdr-pocket`, `~/ubuntu-pocket-suite`,
+`~/ios-gps-map`, `~/iphone-mirror`, `~/vscode-mobile`), preservando intacto este
+repositorio y cualquier otro proyecto en `~/Documentos/GitHub`.
 
-### 2. ⚡ Ubuntu Drop (`apps/ubuntu-pocket-suite/drop.html`, puerto `8796/drop`)
-- Subida multiparte directa desde la fototeca, archivos o cámara del iPhone hacia `~/UbuntuDrop/Recibidos` con notificación nativa `notify-send` en el escritorio GNOME.
-- Explorador remoto de *Bandeja Drop*, *Descargas*, *Documentos* e *Imágenes* de Ubuntu con descarga directa e integración con la hoja nativa `navigator.share` de iOS.
-- **Puente de portapapeles bidireccional:** envía fragmentos de texto o enlaces del iPhone directo al portapapeles `Ctrl+V` de Ubuntu y recupera lo copiado en el escritorio con historial persistente.
-
-### 3. 📊 R Pocket Lab (`apps/ubuntu-pocket-suite/r.html`, puerto `8796/r`)
-- Ejecuta scripts en `/usr/bin/Rscript` en entornos limpios con captura automática multipágina en **alta resolución Retina (`1560×1080 @ 200 DPI`)**.
-- Incluye plantillas instantáneas para análisis demográfico, epidemiológico y cartográfico (`ggplot2`, `dplyr`, `geoecu`, `pobecu`, `fhirviews`) con descarga PNG y compartición directa desde el iPhone.
-
-### 4. 🖥️ Ubuntu Stream Deck & Monitor (`apps/ubuntu-pocket-suite/deck.html`, puerto `8796/deck`)
-- Panel en vivo vía WebSocket cada `1.6 s`: uso global y por hilos de CPU, memoria RAM, disco, tráfico de red (`↓/↑ KB/s`), temperatura, batería y volumen actual de PipeWire (`wpctl`).
-- Botonera táctil *Stream Deck*: subir/bajar/silenciar audio, bloquear sesión (`loginctl lock-session`), apagar o despertar monitor (`org.gnome.ScreenSaver`), abrir carpeta Drop, mostrar notificaciones emergentes en pantalla y finalizar procesos de usuario colgados.
-
-### 5. 🏥 FHIR Pocket Inspector (`apps/ubuntu-pocket-suite/fhir.html`, puerto `8796/fhir`)
-- Cliente REST **HL7 FHIR R4** con proxy del lado del servidor (evita bloqueos CORS en Safari móvil) preconfigurado para **HAPI FHIR R4**, **SMART Health IT** o servidores locales.
-- Resumen clínico automático de `Bundle`, `Patient`, `Observation`, `Condition` y `Encounter` resaltando codificaciones clínicas (LOINC, SNOMED CT, CIE-10).
-- Escáner **estrictamente de solo lectura** de recursos JSON FHIR locales y validador estructural R4.
-
-### 6. 🕹️ iOS GPS Map 3D (`apps/ios-gps-map`, puerto `8765`)
-- Simulador interactivo 3D con edificios extruidos, terreno 3D, cámara de persecución tipo videojuego, joystick analógico táctil, teclas `WASD`/flechas y soporte para mando Gamepad Bluetooth/USB.
-- Ruteo real sobre calles con **OSRM** (auto, bicicleta, peatón), buscador predictivo e intersecciones con **Photon**, planificador **Origen (A) → Destino (B)**, indicaciones giro a giro tipo Waze, grabación de macros e itinerarios programados.
-- **Keep-alive Wi-Fi cada 7 s:** mantiene vivo el túnel `RemotePairing` inalámbrico de iOS sin desconexiones por inactividad. En `127.0.0.1` abre sin contraseña en Ubuntu; desde la red solicita el PIN móvil.
-
-### 7. 📱 iPhone Mirroring en Ubuntu (`apps/iphone-mirror`, puerto `8790`)
-- Basado en `pymobiledevice3 developer core-device display serve-web` (iOS 27+): transmite video **HEVC en vivo**, **audio del sistema 48 kHz estéreo**, toques con el mouse, teclado físico, botones de hardware en el bisel y **Portapapeles Universal** (texto e imágenes).
-- **Liberación automática de cámara iOS:** Apple bloquea por seguridad la cámara del iPhone mientras `dtremotedisplayd` transmite pantalla. El lanzador `launch-desktop.sh` vincula el ciclo de vida del stream a la ventana de Chrome (`trap ... EXIT`), deteniendo `DisplayService` y liberando la cámara del iPhone en el instante en que cierras la ventana con la `X`.
-
-### 8. 💻 VS Code Mobile + 🌐 Tailscale 4G/5G (`apps/vscode-mobile` & `scripts/`)
-- Ejecuta `code-server` standalone sobre HTTP/Tailscale (evitando el fallo `Unauthorized client refused` que ocurre en Safari iOS cuando `crypto.subtle` no está disponible en IPs locales `http://`), preconfigurado para pantallas móviles (sin minimapa, `wordWrap: "on"`, detección de subcarpetas Git y extensiones compartidas con tu VS Code de escritorio).
-- Incluye lanzador directo en el Escritorio de Ubuntu (`Activar Tailscale 4G-5G`) para habilitar roaming global cifrado punto a punto desde cualquier red celular.
-
----
-
-## ⚡ Instalación Rápida (1 Comando)
-
-### Requisitos previos en Ubuntu
-- **Ubuntu 24.04 / 26.04 LTS** con Python 3.11+, `curl` y `git` (opcionales recomendados: `/usr/bin/Rscript` para *R Pocket Lab*, `google-chrome` para *iPhone Mirroring* WebCodecs HEVC).
-- **iPhone con Modo Desarrollador activado** (*Ajustes → Privacidad y seguridad → Modo Desarrollador*) para las funciones de túnel físico/inalámbrico (*GPS 3D* e *iPhone Mirroring*).
-
-### Paso 1: Clonar e instalar la suite
 ```bash
 git clone https://github.com/f-slg/ubuntu-iphone-suite.git
 cd ubuntu-iphone-suite
-chmod +x install.sh
 ./install.sh
 ```
-El instalador despliega los módulos independientes en tu directorio `$HOME` (sin ensuciar otros repositorios), crea los entornos virtuales con `uv`, descarga `code-server` standalone, registra y arranca los **4 servicios `systemd --user`** (sin requerir `sudo`) y crea los accesos directos en tu menú de aplicaciones y Escritorio.
 
-### Paso 2: Emparejar tu iPhone por Wi-Fi sin root (solo 1 vez para GPS 3D / Espejo)
-Conecta tu iPhone por cable USB desbloqueado la primera vez y ejecuta:
+El guion realiza de forma desatendida las siguientes operaciones sin solicitar
+`sudo`: instala `uv` y `pymobiledevice3` en `~/.local/bin` si no existen, crea
+los entornos virtuales aislados de Python, descarga la edición Linux `x86_64` de
+`code-server`, registra y arranca las cuatro unidades en
+`~/.config/systemd/user/` y deposita los lanzadores `.desktop` validados en el
+menú de aplicaciones y en el Escritorio.
+
+<details>
+<summary><strong>Dependencias opcionales del sistema en Ubuntu 24.04 / 26.04</strong></summary>
+
+Para habilitar todas las capacidades opcionales en una instalación mínima de
+Ubuntu:
+
 ```bash
-# 1. Montar DeveloperDiskImage / Personalized DDI
+# Motor R y bibliotecas espaciales para R Pocket Lab
+sudo apt update
+sudo apt install -y r-base python3-tk libnotify-bin wireplumber
+
+# Google Chrome o Chromium con soporte WebCodecs HEVC para el visor de iPhone Mirroring
+google-chrome --version
+```
+
+</details>
+
+<details>
+<summary><strong>Administración manual de las unidades systemd --user</strong></summary>
+
+```bash
+# Consultar estado operativo de los cuatro servidores
+systemctl --user status herdr-pocket ubuntu-pocket-suite ios-gps-map vscode-mobile
+
+# Reiniciar un servicio específico tras editar su configuración
+systemctl --user restart ubuntu-pocket-suite.service
+
+# Inspeccionar registros de ejecución en tiempo real
+journalctl --user -u herdr-pocket -u ubuntu-pocket-suite -u ios-gps-map -f
+```
+
+</details>
+
+## Emparejamiento de CoreDevice sin privilegios
+
+Los módulos web (**Herdr Pocket**, **VS Code**, **Ubuntu Drop**, **R Pocket**,
+**Ubuntu Deck** y **FHIR Pocket**) funcionan de inmediato sobre la red Wi-Fi sin
+ningún requisito especial en iOS. Únicamente los dos módulos que actúan sobre
+servicios internos del teléfono (**iOS GPS Map 3D** e **iPhone Mirroring**)
+requieren activar el **Modo Desarrollador** en el iPhone (*Ajustes → Privacidad
+y seguridad → Modo Desarrollador*) y realizar un emparejamiento inicial por USB:
+
+```bash
+# 1. Conectar el iPhone desbloqueado por USB y montar la imagen de desarrollador (DDI)
 ~/.local/bin/pymobiledevice3 mounter auto-mount
 
-# 2. Habilitar conexiones inalámbricas y crear par RemotePairing (acepta el código en pantalla del iPhone)
+# 2. Habilitar conexiones inalámbricas de lockdown y generar el registro RemotePairing
 ~/.local/bin/pymobiledevice3 lockdown wifi-connections --state on
 ~/.local/bin/pymobiledevice3 remote pair
 ```
-A partir de ese momento puedes desconectar el cable USB: tanto **GPS 3D** como **iPhone Mirroring** se conectarán de forma **100 % inalámbrica por Wi-Fi**.
 
-### Paso 3: Instalar el Pack de 7 Apps en la pantalla de inicio del iPhone
-1. Abre `http://127.0.0.1:8788` en tu Ubuntu (o mira el PIN autogenerado en `~/herdr-pocket/config.json`) y ve a la pestaña **`📲 Enlace & Push`**.
-2. Escanea el código QR con la cámara de tu iPhone para abrir **Herdr Pocket** en Safari.
-3. Toca el botón verde **`🍏 Instalar Pack de 7 Apps en mi iPhone`** → **Permitir** → abre **Ajustes → Perfil descargado → Instalar**.
+Acepta el código de confianza en la pantalla del teléfono. El registro queda
+almacenado en `~/.pymobiledevice3/remote_<UDID>.plist`, permitiendo desconectar
+el cable USB y operar tanto el simulador GPS como el espejo de pantalla por
+Wi-Fi.
 
-### Paso 4 (Opcional): Conexión desde cualquier lugar o señal 4G/5G con Tailscale
-Haz doble clic en el ícono **`Activar Tailscale 4G-5G`** creado en tu Escritorio de Ubuntu (o ejecuta `./scripts/activar-tailscale-remoto.sh`):
-1. Instala y vincula **Tailscale** escaneando el QR en terminal.
-2. Instala la app gratuita **Tailscale** del App Store en tu iPhone con la misma cuenta y activa la VPN.
-3. Escanea el nuevo QR `http://100.x.y.z:8788` e instala el Pack de 7 Apps sobre tu IP `100.x.y.z` para usar toda tu estación Ubuntu desde cualquier red móvil del mundo.
+## Aprovisionamiento en iOS y operación remota por Tailscale
 
----
+1. **En red local (Wi-Fi):** abre `http://127.0.0.1:8788` en Ubuntu, selecciona
+   la pestaña **Enlace & Push** y escanea el código QR con la cámara del iPhone.
+   Dentro de Safari en el teléfono, pulsa **Instalar Pack de 7 Apps** e instala
+   el perfil descargado desde *Ajustes → Perfil descargado*.
+2. **En movilidad (4G / 5G / redes externas):** ejecuta el lanzador **Activar
+   Tailscale 4G-5G** del Escritorio (o `./scripts/activar-tailscale-remoto.sh`).
+   Una vez asignada la dirección privada `100.x.y.z` y conectada la aplicación
+   Tailscale en iOS bajo la misma cuenta, accede a `http://100.x.y.z:8788`,
+   descarga nuevamente el perfil `.mobileconfig` y reemplaza el anterior. Los
+   siete WebClips quedarán vinculados de forma permanente a la dirección IP
+   privada del túnel WireGuard, operando indistintamente dentro y fuera de la
+   red doméstica.
 
-## 🛠️ Gestión de Servicios (`systemd --user`)
+## Modelo de seguridad, alcance y límites
 
-Todos los servidores corren en espacio de usuario sin privilegios de `root` y arrancan automáticamente al iniciar sesión:
+| Aspecto | Implementación y límites conocidos |
+|---|---|
+| **Gestión de credenciales** | `~/herdr-pocket/config.json` genera en el primer arranque un token URL-safe de 256 bits y un PIN numérico de 6 dígitos mediante `secrets`. Ningún secreto ni identificador de hardware (`UDID`) se almacena en el código fuente. |
+| **Verificación y sesiones** | Los servicios FastAPI validan credenciales con comparación en tiempo constante (`hmac.compare_digest`). `code-server` deriva su cookie de sesión con Argon2. |
+| **Confinamiento de archivos** | Todas las operaciones de lectura y descarga normalizan rutas mediante `Path.resolve()` y comprueban pertenencia estricta al prefijo raíz autorizado para impedir saltos de directorio (*path traversal*). |
+| **Control de procesos** | La acción `kill_pid` en *Ubuntu Deck* restringe el envío de `SIGTERM` a procesos cuyo UID real coincida con el usuario actual y excluye explícitamente procesos base de la sesión gráfica (`gnome-shell`, `systemd`, `pipewire`, `Xwayland`). |
+| **Requisitos de versión iOS** | La simulación de ubicación DVT es compatible con iOS 17 en adelante mediante túneles en espacio de usuario. La transmisión de pantalla `com.apple.coredevice.displayservice` (`serve-web`) exige **iOS 27.0 o superior**, versión a partir de la cual `dtremotedisplayd` emite fotogramas RTP/HEVC. |
+| **Aislamiento de estado en R** | *R Pocket Lab* ejecuta cada petición en un proceso `Rscript --vanilla` limpio para garantizar reproducibilidad y evitar fugas de memoria en segundo plano; las variables no persisten en RAM entre ejecuciones sucesivas salvo que el usuario las guarde explícitamente en disco. |
+| **Transporte sin TLS en LAN** | El tráfico HTTP viaja en claro dentro del segmento Wi-Fi local y cifrado extremo a extremo con ChaCha20-Poly1305 cuando circula sobre la interfaz `tailscale0`. No se recomienda exponer los puertos `8765`, `8788`, `8795` ni `8796` mediante reenvío de puertos WAN públicos sin un proxy inverso TLS. |
 
-```bash
-# Ver estado de los 4 servidores
-systemctl --user status herdr-pocket ubuntu-pocket-suite ios-gps-map vscode-mobile
-
-# Reiniciar toda la suite
-systemctl --user restart herdr-pocket ubuntu-pocket-suite ios-gps-map vscode-mobile
-
-# Ver logs en tiempo real
-journalctl --user -u herdr-pocket -u ubuntu-pocket-suite -f
-```
-
----
-
-## 🔒 Diseño de Seguridad y Privacidad
-
-- **Cero secretos en el repositorio:** `config.json`, `data.json`, tokens, cookies y sesiones locales están excluidos en `.gitignore`. En el primer arranque se genera criptográficamente (`secrets`) un **PIN único de 6 dígitos** y un **token de 256 bits** compartido por toda la suite.
-- **Comparación en tiempo constante:** validación de tokens y PINs mediante `hmac.compare_digest`.
-- **Confinamiento estricto de rutas:** todas las lecturas/descargas de archivos validan `Path.resolve()` contra directorios raíz permitidos para impedir *path traversal*.
-- **Protección de procesos críticos:** el administrador de procesos de *Ubuntu Deck* solo permite enviar `SIGTERM` a procesos pertenecientes al mismo UID del usuario, bloqueando procesos de sesión críticos (`gnome-shell`, `systemd`, `pipewire`, `Xwayland`).
-- **Aislamiento en red pública:** al usar **Tailscale** (WireGuard punto a punto), ningún puerto necesita abrirse en tu router doméstico ni exponerse a Internet público.
-
----
-
-## 📂 Estructura del Repositorio
+## Estructura del árbol de fuentes
 
 ```text
 ubuntu-iphone-suite/
-├── README.md                        # Documentación general y arquitectura
+├── README.md                        # Especificación técnica, diagramas y guía de despliegue
 ├── LICENSE                          # Licencia MIT
-├── install.sh                       # Instalador automático portable (1 comando)
-├── assets/icons/                    # Íconos Retina HD (180x180 y 512x512 RGB opacos)
+├── install.sh                       # Despliegue automatizado en espacio de usuario
+├── assets/icons/                    # Activos gráficos PNG RGB opacos (180x180 y 512x512)
 ├── apps/
-│   ├── herdr-pocket/                # Control de agentes Herdr, Modo Cátedra y generador .mobileconfig
-│   ├── ubuntu-pocket-suite/         # Ubuntu Drop, R Pocket Lab, Ubuntu Deck y FHIR Pocket R4
-│   ├── ios-gps-map/                 # Simulador GPS 3D MapLibre + OSRM + Photon (USB/Wi-Fi/Móvil)
-│   ├── iphone-mirror/               # Espejo interactivo HEVC + Audio + Portapapeles + Auto-Unlock cámara
-│   └── vscode-mobile/               # Servidor VS Code móvil optimizado para Safari iOS y Tailscale
+│   ├── herdr-pocket/                # Pasarela Herdr, visor RevealJS, encuestas QR y perfil .mobileconfig
+│   ├── ubuntu-pocket-suite/         # Servidor unificado: Ubuntu Drop, R Pocket Lab, Deck y FHIR R4
+│   ├── ios-gps-map/                 # Simulador geoespacial 3D sobre UserspaceRsdTunnel
+│   ├── iphone-mirror/               # Visor HEVC/AAC-ELD con liberación automática de sensores
+│   └── vscode-mobile/               # Configuración móvil y arranque de code-server
 ├── scripts/
-│   ├── activar-tailscale-remoto.sh  # Activador interactivo 4G/5G con generador de QR en terminal
-│   └── pausar-tailscale-remoto.sh   # Pausa rápida de acceso externo (tailscale down)
-└── systemd/                         # Unidades portables systemd --user (usando especificador %h)
+│   ├── activar-tailscale-remoto.sh  # Activación de red mallada e impresión de QR 100.x.y.z
+│   └── pausar-tailscale-remoto.sh   # Desconexión temporal de interfaz Tailscale
+└── systemd/                         # Plantillas portables systemd --user (especificador %h)
 ```
 
----
+## Autoría y licencia
 
-## 👤 Autor y Licencia
-
-Desarrollado por **Dr. Fabricio Salas Guerrero** ([@f-slg](https://github.com/f-slg)).  
-Distribuido bajo la licencia **MIT** — consulta el archivo [LICENSE](LICENSE) para más detalles.
+Desarrollado por **Dr. Fabricio Salas Guerrero** ([@f-slg](https://github.com/f-slg)).
+Distribuido bajo los términos de la licencia **MIT**; véase [LICENSE](LICENSE).
