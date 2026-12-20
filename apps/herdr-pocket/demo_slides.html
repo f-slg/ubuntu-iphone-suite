@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Demo Modo Cátedra · Salud Pública & R</title>
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://unpkg.com/reveal.js@5.1.0/dist/theme/night.css" />
+  <style>
+    .reveal h1, .reveal h2, .reveal h3 { text-transform: none; }
+    .pill {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid #38bdf8;
+      color: #7dd3fc;
+      font-size: 0.55em;
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+      <section>
+        <div class="pill">Modo Cátedra · Quarto & RevealJS</div>
+        <h2>Ciencia de Datos en Salud Pública</h2>
+        <p style="color:#94a3b8;">Control en vivo desde tu iPhone con Teleprompter, Láser y Encuestas QR</p>
+        <aside class="notes">
+          ¡Bienvenido al Modo Cátedra! Esta nota privada solo la ves tú en la pantalla de tu iPhone.
+          Prueba pasar a la siguiente diapositiva con el botón Siguiente o activar el puntero láser.
+        </aside>
+      </section>
+
+      <section>
+        <h3>1. Vigilancia Epidemiológica Reproducible en R</h3>
+        <ul>
+          <li>Limpieza estandarizada con <code>tidyverse</code> y validación territorial (<code>geoecu</code>)</li>
+          <li>Denominadores poblacionales oficiales INEC (<code>pobecu</code>)</li>
+          <li>Reportes automatizados con <strong>Quarto</strong></li>
+        </ul>
+        <aside class="notes">
+          Destacar ante los estudiantes cómo separar los datos crudos de la validación reproducible
+          evita errores al calcular tasas ajustadas por cantón o provincia.
+        </aside>
+      </section>
+
+      <section>
+        <h3>2. Interoperabilidad Clínica HL7 FHIR</h3>
+        <ul>
+          <li>Recursos estándar: <code>Patient</code>, <code>Observation</code>, <code>Appointment</code></li>
+          <li>Integración segura con analítica en R (<code>fhirviews</code>)</li>
+          <li>Trazabilidad desde la atención primaria hasta el análisis nacional</li>
+        </ul>
+        <aside class="notes">
+          Aquí es un excelente momento para lanzar una Encuesta QR en vivo desde tu iPhone:
+          toca "Proyectar QR a Estudiantes" en la pestaña Cátedra para probar la votación en tiempo real.
+        </aside>
+      </section>
+
+      <section>
+        <h3>3. Pregunta de Discusión en Clase</h3>
+        <p>¿Qué indicador refleja mejor el riesgo obstétrico directo por nacidos vivos?</p>
+        <ol type="A">
+          <li>Tasa bruta de natalidad</li>
+          <li>Razón de mortalidad materna (RMM)</li>
+          <li>Proporción de partos institucionales</li>
+          <li>Letalidad hospitalaria general</li>
+        </ol>
+        <aside class="notes">
+          Respuesta correcta: B (Razón de mortalidad materna por 100 000 nacidos vivos).
+          Lanza la encuesta A/B/C/D desde tu iPhone para ver cuántas personas aciertan en pantalla.
+        </aside>
+      </section>
+    </div>
+  </div>
+  <script src="https://unpkg.com/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://unpkg.com/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: "c/t",
+      plugins: [RevealNotes],
+    });
+  </script>
+</body>
+</html>

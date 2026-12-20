@@ -1,0 +1,18 @@
+{
+  "workbench.iconTheme": "material-icon-theme",
+  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.startupEditor": "none",
+  "editor.minimap.enabled": false,
+  "editor.wordWrap": "on",
+  "editor.fontSize": 13.5,
+  "editor.lineNumbers": "on",
+  "editor.glyphMargin": false,
+  "editor.folding": true,
+  "editor.scrollBeyondLastLine": false,
+  "terminal.integrated.fontSize": 12.5,
+  "window.menuBarVisibility": "compact",
+  "security.workspace.trust.enabled": false,
+  "git.autofetch": false,
+  "git.autoRepositoryDetection": "subFolders",
+  "git.repositoryScanMaxDepth": 2
+}

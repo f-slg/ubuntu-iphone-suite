@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Votación en Vivo · Cátedra</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #090d16;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #111827;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #38bdf8;
+      margin-bottom: 8px;
+    }
+    h1 { font-size: 19px; line-height: 1.35; margin-bottom: 18px; }
+    .opts { display: flex; flex-direction: column; gap: 10px; }
+    .opt-btn {
+      width: 100%;
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .opt-btn:active { transform: scale(0.98); }
+    .opt-btn:hover { border-color: #38bdf8; background: #0f172a; }
+    .msg {
+      text-align: center;
+      padding: 18px 8px;
+      color: #94a3b8;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .ok-icon { font-size: 42px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="card" id="box">
+    <div class="msg">Cargando pregunta activa...</div>
+  </div>
+  <script>
+    (() => {
+      const box = document.getElementById("box");
+      let voterId = localStorage.getItem("catedra_voter_id");
+      if (!voterId) {
+        voterId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem("catedra_voter_id", voterId);
+      }
+
+      async function loadPoll() {
+        try {
+          const r = await fetch("/api/poll/current");
+          const d = await r.json();
+          if (!d.active || !d.poll) {
+            box.innerHTML = `<div class="msg"><div class="ok-icon">🎓</div>No hay ninguna pregunta abierta en este momento.<br/><br/><button class="opt-btn" style="text-align:center;" onclick="location.reload()">🔄 Actualizar</button></div>`;
+            return;
+          }
+          const p = d.poll;
+          if (localStorage.getItem("voted_" + p.id)) {
+            box.innerHTML = `<div class="msg"><div class="ok-icon">✅</div><strong>¡Respuesta enviada!</strong><br/>Mira los resultados en vivo en la pantalla del proyector.<br/><br/><button class="opt-btn" style="text-align:center;" onclick="location.reload()">🔄 Verificar nueva pregunta</button></div>`;
+            return;
+          }
+          box.innerHTML = `<div class="tag">Pregunta en vivo</div><h1 id="qTitle"></h1><div class="opts" id="optsList"></div>`;
+          document.getElementById("qTitle").textContent = p.question;
+          const list = document.getElementById("optsList");
+          p.options.forEach((optText, idx) => {
+            const btn = document.createElement("button");
+            btn.className = "opt-btn";
+            btn.textContent = optText;
+            btn.addEventListener("click", async () => {
+              btn.disabled = true;
+              const resp = await fetch("/api/poll/vote", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ option_index: idx, voter_id: voterId }),
+              });
+              if (resp.ok || resp.status === 409) {
+                localStorage.setItem("voted_" + p.id, "1");
+                loadPoll();
+              } else {
+                alert("No se pudo enviar el voto. Intenta actualizar.");
+                btn.disabled = false;
+              }
+            });
+            list.appendChild(btn);
+          });
+        } catch (_) {
+          box.innerHTML = `<div class="msg">Error de conexión. Intenta actualizar.</div>`;
+        }
+      }
+      loadPoll();
+    })();
+  </script>
+</body>
+</html>

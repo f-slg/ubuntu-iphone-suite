@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Herdr Pocket" />
+  <link rel="manifest" href="/manifest.json?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
+  <title>Herdr Pocket & Cátedra</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #111827;
+      --card-2: #1e293b;
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    input, textarea, select, button { font-family: inherit; }
+    /* 16px prevents iOS Safari automatic zoom on input focus */
+    input, textarea, select {
+      font-size: 16px;
+      color: var(--text);
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 15px;
+      background: rgba(17, 24, 39, 0.92);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 16px; }
+    .conn-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+    .conn-dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    .main-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 13px;
+      padding-bottom: 24px;
+    }
+
+    .view-pane { display: none; flex-direction: column; gap: 12px; }
+    .view-pane.active { display: flex; }
+
+    /* Bottom iOS Tab Bar */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+      flex-shrink: 0;
+    }
+    .nav-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px;
+      cursor: pointer;
+      position: relative;
+    }
+    .nav-tab .ico { font-size: 20px; }
+    .nav-tab.active { color: var(--accent); }
+    .tab-badge {
+      position: absolute;
+      top: 0;
+      right: calc(50% - 24px);
+      background: var(--red);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      min-width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+    }
+    .tab-badge.show { display: inline-flex; }
+
+    /* Buttons & Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 10px 13px;
+      border-radius: 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.07s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #bae6fd; }
+    .btn.green { background: rgba(34, 197, 94, 0.24); border-color: var(--green); color: #bbf7d0; }
+    .btn.green-solid { background: linear-gradient(135deg, #16a34a, #059669); border-color: #86efac; color: #ffffff; font-size: 15px; padding: 13px; }
+    .btn.amber { background: rgba(245, 158, 11, 0.22); border-color: var(--amber); color: #fde68a; }
+    .btn.danger { background: rgba(239, 68, 68, 0.22); border-color: var(--red); color: #fecaca; }
+    .btn.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
+    .btn.sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
+
+    .row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+    .row > .grow { flex: 1; }
+
+    /* Herdr Terminal List */
+    .term-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .term-card:active { background: #172033; }
+    .term-card.blocked { border-color: rgba(239, 68, 68, 0.65); background: rgba(127, 29, 29, 0.16); }
+    .term-card.working { border-color: rgba(34, 197, 94, 0.45); }
+
+    .term-meta { min-width: 0; flex: 1; }
+    .term-where { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .term-sub { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 7px; align-items: center; }
+
+    .status-chip {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .status-chip.blocked, .status-chip.error { background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+    .status-chip.working { background: rgba(34, 197, 94, 0.22); color: #86efac; border: 1px solid rgba(34,197,94,0.45); }
+    .status-chip.idle { background: rgba(56, 189, 248, 0.18); color: #bae6fd; }
+    .status-chip.live { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+    /* Terminal Detail View */
+    .console-box {
+      background: #050811;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 10px 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: #e2e8f0;
+      height: 36vh;
+      min-height: 210px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .diff-add { color: #86efac; }
+    .diff-del { color: #fca5a5; }
+    .diff-hdr { color: #38bdf8; font-weight: 700; }
+
+    .keys-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    /* Cátedra Mode */
+    .slide-pad {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 10px;
+    }
+    .slide-btn-big {
+      padding: 22px 12px;
+      font-size: 17px;
+      font-weight: 800;
+      border-radius: 15px;
+    }
+    .notes-box {
+      background: #0b1120;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      padding: 13px;
+      line-height: 1.5;
+      color: #f1f5f9;
+      min-height: 120px;
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .laser-pad {
+      height: 135px;
+      border-radius: 14px;
+      background: radial-gradient(circle at center, rgba(239, 68, 68, 0.16), #050811);
+      border: 1.5px dashed rgba(239, 68, 68, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fca5a5;
+      font-size: 13px;
+      font-weight: 700;
+      touch-action: none;
+      user-select: none;
+    }
+    .laser-pad:active { background: radial-gradient(circle at center, rgba(239, 68, 68, 0.35), #050811); }
+
+    /* Login Overlay */
+    #loginScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 5000;
+      background: var(--bg);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #loginScreen.show { display: flex; }
+
+    .qr-wrap {
+      background: #fff;
+      padding: 12px;
+      border-radius: 14px;
+      width: 210px;
+      margin: 0 auto;
+    }
+    .qr-wrap svg { width: 100%; height: auto; display: block; }
+
+    .toast {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6000;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <!-- PIN Login Screen (auto-bypassed when opened via QR token!) -->
+  <div id="loginScreen">
+    <div class="card" style="width:100%;max-width:340px;text-align:center;">
+      <div style="font-size:36px;">📲</div>
+      <h2 style="font-size:19px;">Herdr Pocket</h2>
+      <p style="font-size:13px;color:var(--muted);">Ingresa el PIN de 6 dígitos o escanea el código QR desde tu Ubuntu.</p>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN de 6 dígitos" style="text-align:center;font-size:20px;letter-spacing:0.2em;" />
+      <button class="btn green-solid" id="btnLogin">Entrar</button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="header">
+      <div class="brand">
+        <div id="wsDot" class="conn-dot"></div>
+        <span>Herdr Pocket</span>
+      </div>
+      <div id="headerSub" style="font-size:12px;color:var(--muted);">Conectando...</div>
+    </header>
+
+    <main class="main-area">
+      <!-- VIEW 1: HERDR TERMINALS -->
+      <section id="view-herdr" class="view-pane active">
+        <!-- List subview -->
+        <div id="herdrListSub" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="row">
+            <button class="btn sm active grow" data-filter="agents">🤖 Agentes IA</button>
+            <button class="btn sm grow" data-filter="blocked">⚠️ Bloqueados</button>
+            <button class="btn sm grow" data-filter="all">Todos</button>
+            <button class="btn sm" id="btnRefreshTerms">🔄</button>
+          </div>
+          <div id="terminalsContainer" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+
+        <!-- Detail subview -->
+        <div id="herdrDetailSub" style="display:none;flex-direction:column;gap:10px;">
+          <div class="row" style="justify-content:space-between;">
+            <button class="btn sm" id="btnBackList">◀ Terminales</button>
+            <div id="detailStatusChip" class="status-chip idle">LISTO</div>
+            <button class="btn sm" id="btnReadNow">🔄 Leer</button>
+          </div>
+
+          <div style="padding:0 2px;">
+            <div id="detailTitle" style="font-size:15px;font-weight:800;"></div>
+            <div id="detailSub" style="font-size:11.5px;color:var(--muted);"></div>
+          </div>
+
+          <div class="row">
+            <button class="btn sm active grow" data-subtab="screen">📺 Pantalla</button>
+            <button class="btn sm grow" data-subtab="git">🔍 Git</button>
+            <button class="btn sm grow" data-subtab="spawn">🚀 Agente</button>
+            <a class="btn primary sm grow" id="btnOpenVsCodeTerm" href="#" target="_blank" rel="noopener" style="text-decoration:none;">💻 VS Code</a>
+          </div>
+
+          <!-- Subtab A: Screen + Controls -->
+          <div id="subtab-screen" style="display:flex;flex-direction:column;gap:9px;">
+            <div id="consoleBox" class="console-box">Cargando pantalla...</div>
+
+            <!-- 1-TAP PRIMARY ACTIONS -->
+            <div class="row">
+              <button class="btn green-solid" id="btnQuickContinue" style="flex:1.4;">▶ Continua</button>
+              <button class="btn green" id="btnQuickProceed" style="flex:1;padding:13px 10px;">✅ Sí, procede</button>
+            </div>
+
+            <!-- QUICK KEYS FOR MENUS & DIALOGS -->
+            <div class="keys-grid">
+              <button class="btn sm primary" data-key="enter">⏎</button>
+              <button class="btn sm" data-key="up">↑</button>
+              <button class="btn sm" data-key="down">↓</button>
+              <button class="btn sm" data-key="1">1</button>
+              <button class="btn sm" data-key="esc">Esc</button>
+              <button class="btn sm danger" id="btnInterrupt">⏹</button>
+            </div>
+
+            <!-- VOICE / TEXT MESSAGE -->
+            <div class="card" style="padding:10px;gap:8px;">
+              <textarea id="customPrompt" rows="2" placeholder="Escribe o dicta con el micrófono del iPhone..."></textarea>
+              <div class="row" style="justify-content:space-between;">
+                <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
+                  <input type="checkbox" id="chkForceSend" style="width:16px;height:16px;" />
+                  Forzar si está bloqueado
+                </label>
+                <button class="btn primary sm" id="btnSendCustom" style="padding:8px 16px;">Enviar ⏎</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtab B: Git Diff -->
+          <div id="subtab-git" style="display:none;flex-direction:column;gap:8px;">
+            <div class="row" style="justify-content:space-between;">
+              <span id="gitCwdLabel" style="font-size:11px;color:var(--muted);word-break:break-all;"></span>
+              <button class="btn sm" id="btnReloadGit">🔄 Actualizar Diff</button>
+            </div>
+            <div id="gitBox" class="console-box" style="height:48vh;">Cargando git diff...</div>
+          </div>
+
+          <!-- Subtab C: Spawn Backup Agent -->
+          <div id="subtab-spawn" style="display:none;flex-direction:column;gap:9px;">
+            <div class="card">
+              <div style="font-size:13px;font-weight:700;">Lanzar nuevo agente en esta misma carpeta</div>
+              <p style="font-size:12px;color:var(--muted);">
+                Útil si el agente actual agotó su cuota y quieres abrir otro agente de respaldo en el mismo proyecto.
+              </p>
+              <select id="spawnAgentSelect">
+                <option value="claude">Claude Code (claude)</option>
+                <option value="codex">Codex (codex)</option>
+                <option value="agy">Antigravity (agy)</option>
+                <option value="zsh">Terminal Zsh limpia</option>
+              </select>
+              <textarea id="spawnPrompt" rows="2" placeholder="Tarea inicial opcional..."></textarea>
+              <button class="btn green" id="btnDoSpawn">🚀 Lanzar en Herdr</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MODO CÁTEDRA -->
+      <section id="view-catedra" class="view-pane">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <span style="font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;">Presentación Activa</span>
+            <span id="projStatusLabel" style="font-size:11.5px;color:var(--muted);">⚪ Proyector cerrado</span>
+          </div>
+          <div class="row">
+            <select id="deckSelect" class="grow"></select>
+            <button class="btn sm" id="btnRefreshDecks" title="Buscar .qmd y .html">🔄</button>
+          </div>
+          <div class="row">
+            <button class="btn primary sm grow" id="btnOpenProjector">🖥️ Abrir Proyector en Ubuntu</button>
+            <button class="btn sm" id="btnLoadDeck">Cargar</button>
+          </div>
+        </div>
+
+        <!-- Timer & Slide Counter -->
+        <div class="card" style="padding:10px 13px;">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Cronómetro clase</div>
+              <div id="classTimerVal" style="font-size:20px;font-weight:800;font-family:ui-monospace,monospace;">00:00</div>
+            </div>
+            <div class="row">
+              <button class="btn sm" id="btnTimerToggle">▶</button>
+              <button class="btn sm" id="btnTimerReset">↺</button>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:10px;color:var(--muted);text-transform:uppercase;">Lámina</div>
+              <div id="slideCounterVal" style="font-size:20px;font-weight:800;color:var(--accent);">1 / 4</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Big Thumb Slide Controls -->
+        <div class="slide-pad">
+          <button class="btn slide-btn-big" data-slidecmd="prev">◀ Anterior</button>
+          <button class="btn green-solid slide-btn-big" data-slidecmd="next">Siguiente ▶</button>
+        </div>
+        <div class="row">
+          <button class="btn sm grow" data-slidecmd="up">▲</button>
+          <button class="btn sm grow" data-slidecmd="down">▼</button>
+          <button class="btn sm amber grow" data-slidecmd="blackout">⬛ Negro</button>
+          <button class="btn sm grow" data-slidecmd="overview">⊞ Mosaico</button>
+        </div>
+
+        <!-- Private Speaker Notes Teleprompter -->
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <span id="slideTitleLabel" style="font-size:13px;font-weight:800;color:#bae6fd;">Notas del Orador</span>
+            <div class="row" style="gap:4px;">
+              <button class="btn sm" id="btnFontMinus">A-</button>
+              <button class="btn sm" id="btnFontPlus">A+</button>
+            </div>
+          </div>
+          <div id="speakerNotesBox" class="notes-box" style="font-size:15px;">
+            Tus notas privadas de Quarto / RevealJS aparecerán aquí al cambiar de diapositiva.
+          </div>
+        </div>
+
+        <!-- Laser Touchpad -->
+        <div id="laserPad" class="laser-pad">
+          🔴 Mantén y desliza el pulgar aquí para Puntero Láser
+        </div>
+
+        <!-- Live QR Classroom Poll -->
+        <div class="card">
+          <div style="font-size:12.5px;font-weight:800;color:#86efac;">📊 Encuesta QR en Vivo para Estudiantes</div>
+          <input id="pollQuestionInput" type="text" value="¿Cuál es la respuesta correcta?" placeholder="Escribe la pregunta..." />
+          <div class="row">
+            <button class="btn sm active grow" data-pollpreset="abcd">A / B / C / D</button>
+            <button class="btn sm grow" data-pollpreset="vf">Verdadero / Falso</button>
+            <button class="btn sm grow" data-pollpreset="sino">Sí / No</button>
+          </div>
+          <div class="row">
+            <button class="btn green sm grow" id="btnStartPoll">📺 Proyectar QR a la Clase</button>
+            <button class="btn danger sm" id="btnStopPoll" style="display:none;">⏹ Cerrar</button>
+          </div>
+          <div id="remotePollResults" style="font-size:12px;color:var(--muted);display:none;"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: PAIRING & PUSH ALERTS -->
+      <section id="view-connect" class="view-pane">
+        <div class="card" style="border-color:rgba(34,197,94,0.45);background:linear-gradient(180deg,#111827,#0c1f17);">
+          <div style="font-size:14.5px;font-weight:800;color:#86efac;">📲 Instalar Suite de 7 Apps en tu iPhone (1 toque)</div>
+          <p style="font-size:12px;color:#cbd5e1;line-height:1.45;">
+            Instala de golpe <strong>Herdr Pocket, VS Code, Ubuntu Drop, R Pocket, Ubuntu Deck, GPS 3D y FHIR Pocket</strong> en tu pantalla de inicio a <strong>pantalla completa</strong> y con íconos Retina:<br/>
+            1️⃣ Toca el botón verde abajo y pulsa <strong>Permitir</strong>.<br/>
+            2️⃣ Abre <strong>Ajustes → Perfil descargado → Instalar</strong> (reemplaza el pack anterior).
+          </p>
+          <a class="btn green-solid sm" id="btnInstallIosProfile" href="/instalar-apps.mobileconfig" style="text-decoration:none;text-align:center;">🍏 Instalar Pack de 7 Apps en mi iPhone</a>
+        </div>
+
+        <div class="card">
+          <div style="font-size:13.5px;font-weight:800;">🚀 Lanzador Rápido de tus Apps</div>
+          <div id="quickAppsGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div>
+        </div>
+
+        <div class="card" style="text-align:center;">
+          <div style="font-size:14px;font-weight:800;">📱 Abrir en tu iPhone</div>
+          <p style="font-size:12px;color:var(--muted);">
+            Escanea con la cámara del iPhone. Luego en Safari toca <strong>Compartir → Agregar a pantalla de inicio</strong>.
+          </p>
+          <div id="netSwitchRow" class="row" style="justify-content:center;"></div>
+          <div id="pairQrContainer" class="qr-wrap">Cargando...</div>
+          <div id="pairUrlLabel" style="font-size:11.5px;color:var(--accent);word-break:break-all;"></div>
+          <div id="pairPinLabel" style="font-size:14px;font-weight:800;color:#fde68a;"></div>
+        </div>
+
+        <div class="card" style="text-align:center;">
+          <div style="font-size:14px;font-weight:800;">💻 VS Code Web en tu iPhone (PIN: <span id="vscodePinLabel">000000</span>)</div>
+          <p style="font-size:12px;color:var(--muted);line-height:1.4;">
+            Toca el botón azul (o escanea el QR) e ingresa tu mismo PIN una sola vez (sesión de 90 días). También tienes <strong>💻 VS Code</strong> dentro de cada terminal.
+          </p>
+          <div id="vscodeQrContainer" class="qr-wrap" style="display:none;"></div>
+          <div class="row">
+            <a class="btn primary sm grow" id="btnOpenVsCodeMain" href="#" target="_blank" rel="noopener" style="text-decoration:none;">💻 Abrir VS Code Local</a>
+            <button class="btn sm" id="btnCopyVsCodeUrl">📋 Copiar URL</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size:14px;font-weight:800;">📱 Espejo de iPhone en Ubuntu (Video, Audio, Touch & Portapapeles)</div>
+          <p style="font-size:12px;color:var(--muted);line-height:1.4;">
+            Abre o detén la ventana interactiva de tu iPhone en vivo en Ubuntu (<code>127.0.0.1:8790</code>).<br/>
+            <span style="color:var(--amber);">⚠️ Nota iOS:</span> mientras el Espejo transmite, Apple bloquea la cámara del iPhone; toca <strong>⏹ Detener</strong> cuando vayas a usar la cámara o escanear un QR.
+          </p>
+          <div class="row">
+            <button class="btn primary sm grow" id="btnOpenMirror">🖥️ Abrir Espejo en Ubuntu</button>
+            <button class="btn danger sm" id="btnStopMirror">⏹ Detener</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-size:14px;font-weight:800;">🔔 Alertas Push cuando Herdr se bloquea (ntfy)</div>
+          <p style="font-size:12px;color:var(--muted);line-height:1.4;">
+            Instala la app gratuita <strong>ntfy</strong> en la App Store, suscríbete a un nombre de canal único (ej. <code>herdr-canal-8492</code>) y escríbelo aquí para que tu iPhone vibre cuando un agente pida atención.
+          </p>
+          <input id="ntfyTopicInput" type="text" placeholder="ej. herdr-mi-canal-privado" />
+          <div class="row">
+            <button class="btn primary sm grow" id="btnSaveNtfy">Guardar canal</button>
+            <button class="btn amber sm" id="btnTestNtfy">🔔 Probar alerta</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="tab-bar">
+      <button class="nav-tab active" data-view="herdr">
+        <span class="ico">🤖</span>
+        <span>Herdr</span>
+        <span id="blockedBadge" class="tab-badge">0</span>
+      </button>
+      <button class="nav-tab" data-view="catedra">
+        <span class="ico">🎤</span>
+        <span>Cátedra</span>
+      </button>
+      <button class="nav-tab" data-view="connect">
+        <span class="ico">📲</span>
+        <span>Enlace & Push</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      // --- Auth & URL bootstrapping ---
+      const params = new URLSearchParams(location.search);
+      const urlToken = params.get("token");
+      const urlTerm = params.get("term");
+      if (urlToken) {
+        localStorage.setItem("herdr_token", urlToken);
+        document.cookie = `herdr_token=${encodeURIComponent(urlToken)}; path=/; max-age=${86400 * 90}; SameSite=Lax`;
+        params.delete("token");
+        const cleanUrl = location.pathname + (params.toString() ? "?" + params.toString() : "");
+        history.replaceState({}, "", cleanUrl);
+      }
+
+      const state = {
+        token: localStorage.getItem("herdr_token") || "",
+        terminals: [],
+        filter: "agents", // "agents" | "blocked" | "all"
+        selectedAddr: urlTerm || null,
+        detailSubtab: "screen",
+        autoReadTimer: null,
+        notesFontPx: 15,
+        pollPreset: "abcd",
+        timerRunning: false,
+        timerSec: 0,
+        pairingData: null,
+        selectedNet: "wifi",
+        vscodeInfo: null,
+      };
+
+      const elToast = document.getElementById("toast");
+      let toastT = null;
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.add("show");
+        clearTimeout(toastT);
+        toastT = setTimeout(() => elToast.classList.remove("show"), 2500);
+      }
+
+      function haptic(ms = 18) {
+        if (navigator.vibrate) navigator.vibrate(ms);
+      }
+
+      async function apiFetch(path, opts = {}) {
+        const headers = { ...(opts.headers || {}) };
+        if (state.token) headers["X-Herdr-Token"] = state.token;
+        if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+        const resp = await fetch(path, { ...opts, headers });
+        if (resp.status === 401) {
+          document.getElementById("loginScreen").classList.add("show");
+          throw new Error("Sesión requerida");
+        }
+        return resp;
+      }
+
+      // --- Login ---
+      document.getElementById("btnLogin").addEventListener("click", async () => {
+        const val = document.getElementById("pinInput").value.trim();
+        if (!val) return;
+        try {
+          const r = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pin_or_token: val }),
+          });
+          if (!r.ok) return showToast("PIN incorrecto");
+          const d = await r.json();
+          state.token = d.token;
+          localStorage.setItem("herdr_token", d.token);
+          document.getElementById("loginScreen").classList.remove("show");
+          bootApp();
+        } catch (_) {
+          showToast("Error conectando");
+        }
+      });
+
+      // --- Navigation ---
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          haptic(10);
+          const v = btn.dataset.view;
+          document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".view-pane").forEach((p) => p.classList.toggle("active", p.id === `view-${v}`));
+          if (v === "connect") loadPairingInfo();
+          if (v === "catedra") loadDecks(false);
+        });
+      });
+
+      // --- HERDR TERMINALS ---
+      function statusLabel(st) {
+        if (st === "blocked") return "🔴 BLOQUEADO";
+        if (st === "error") return "⚠️ ERROR";
+        if (st === "working") return "🟢 TRABAJANDO";
+        if (st === "idle") return "⚪ LISTO";
+        return "TERMINAL";
+      }
+
+      function renderTerminals() {
+        const cont = document.getElementById("terminalsContainer");
+        const blockedCount = state.terminals.filter((t) => t.status === "blocked" || t.status === "error").length;
+        const badge = document.getElementById("blockedBadge");
+        badge.textContent = String(blockedCount);
+        badge.classList.toggle("show", blockedCount > 0);
+
+        const agentsCount = state.terminals.filter((t) => t.agent !== "zsh").length;
+        document.getElementById("headerSub").textContent =
+          blockedCount > 0 ? `⚠️ ${blockedCount} bloqueado(s) · ${agentsCount} agentes` : `${agentsCount} agentes activos`;
+
+        const list = state.terminals.filter((t) => {
+          if (state.filter === "blocked") return t.status === "blocked" || t.status === "error";
+          if (state.filter === "agents") return t.agent !== "zsh" || t.status === "blocked" || t.status === "error";
+          return true;
+        });
+
+        cont.innerHTML = "";
+        if (!list.length) {
+          cont.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);font-size:13px;">No hay terminales en este filtro.</div>`;
+          return;
+        }
+
+        list.forEach((t) => {
+          const st = t.status || t.state || "live";
+          const card = document.createElement("div");
+          card.className = `term-card ${st === "blocked" || st === "error" ? "blocked" : st === "working" ? "working" : ""}`;
+
+          const meta = document.createElement("div");
+          meta.className = "term-meta";
+          const title = document.createElement("div");
+          title.className = "term-where";
+          title.textContent = t.where || t.address;
+          const sub = document.createElement("div");
+          sub.className = "term-sub";
+          sub.textContent = `${t.agent} · ${t.address}${t.turn ? " · turno " + t.turn : ""}`;
+          meta.append(title, sub);
+
+          const chip = document.createElement("div");
+          chip.className = `status-chip ${st}`;
+          chip.textContent = statusLabel(st);
+
+          card.append(meta, chip);
+          card.addEventListener("click", () => openTerminalDetail(t.address));
+          cont.appendChild(card);
+        });
+
+        // Keep open detail header synced
+        if (state.selectedAddr) {
+          const curr = state.terminals.find((x) => x.address === state.selectedAddr);
+          if (curr) updateDetailHeader(curr);
+        }
+      }
+
+      document.querySelectorAll("[data-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.filter = btn.dataset.filter;
+          document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
+          renderTerminals();
+        });
+      });
+
+      async function fetchTerminals() {
+        try {
+          const r = await apiFetch("/api/herdr/terminals");
+          const d = await r.json();
+          state.terminals = d.terminals || [];
+          renderTerminals();
+        } catch (_) {}
+      }
+      document.getElementById("btnRefreshTerms").addEventListener("click", fetchTerminals);
+
+      function buildVsCodeUrl(folderPath) {
+        const info = state.vscodeInfo || { port: 8795, default_folder: "" };
+        const host = location.hostname || "127.0.0.1";
+        const folder = folderPath !== undefined ? folderPath : info.default_folder;
+        if (folder) {
+          return `http://${host}:${info.port}/?folder=${encodeURIComponent(folder)}`;
+        }
+        return `http://${host}:${info.port}/`;
+      }
+
+      async function fetchVsCodeInfo() {
+        try {
+          const r = await apiFetch("/api/vscode/info");
+          if (!r.ok) return;
+          state.vscodeInfo = await r.json();
+          const mainBtn = document.getElementById("btnOpenVsCodeMain");
+          if (mainBtn) mainBtn.href = buildVsCodeUrl(state.vscodeInfo.default_folder);
+          const pinLbl = document.getElementById("vscodePinLabel");
+          if (pinLbl && state.vscodeInfo.pin) pinLbl.textContent = state.vscodeInfo.pin;
+          const qrBox = document.getElementById("vscodeQrContainer");
+          if (qrBox && state.vscodeInfo.qr_svg) {
+            qrBox.innerHTML = state.vscodeInfo.qr_svg;
+            qrBox.style.display = "inline-block";
+          }
+          if (state.selectedAddr) {
+            const curr = state.terminals.find((x) => x.address === state.selectedAddr);
+            if (curr) updateDetailHeader(curr);
+          }
+        } catch (_) {}
+      }
+
+      function updateDetailHeader(t) {
+        const st = t.status || t.state || "live";
+        document.getElementById("detailTitle").textContent = t.where || t.address;
+        document.getElementById("detailSub").textContent = `${t.agent} (${t.address}) · ${t.cwd || ""}`;
+        const chip = document.getElementById("detailStatusChip");
+        chip.className = `status-chip ${st}`;
+        chip.textContent = statusLabel(st);
+        document.getElementById("chkForceSend").checked = st === "blocked" || st === "error";
+        const vsBtn = document.getElementById("btnOpenVsCodeTerm");
+        if (vsBtn) vsBtn.href = buildVsCodeUrl(t.cwd || "");
+      }
+
+      async function readSelectedScreen(scrollBottom = true) {
+        if (!state.selectedAddr) return;
+        try {
+          const r = await apiFetch(`/api/herdr/read/${encodeURIComponent(state.selectedAddr)}?lines=110`);
+          if (!r.ok) return;
+          const d = await r.json();
+          const box = document.getElementById("consoleBox");
+          box.textContent = d.text || "(Pantalla vacía)";
+          if (scrollBottom) box.scrollTop = box.scrollHeight;
+        } catch (_) {}
+      }
+
+      function openTerminalDetail(addr) {
+        haptic(15);
+        state.selectedAddr = addr;
+        document.getElementById("herdrListSub").style.display = "none";
+        document.getElementById("herdrDetailSub").style.display = "flex";
+        const t = state.terminals.find((x) => x.address === addr);
+        if (t) updateDetailHeader(t);
+        setDetailSubtab("screen");
+        readSelectedScreen(true);
+        clearInterval(state.autoReadTimer);
+        state.autoReadTimer = setInterval(() => {
+          if (state.selectedAddr && state.detailSubtab === "screen" && !document.hidden) {
+            readSelectedScreen(false);
+          }
+        }, 2800);
+      }
+
+      document.getElementById("btnBackList").addEventListener("click", () => {
+        state.selectedAddr = null;
+        clearInterval(state.autoReadTimer);
+        document.getElementById("herdrDetailSub").style.display = "none";
+        document.getElementById("herdrListSub").style.display = "flex";
+        fetchTerminals();
+      });
+
+      document.getElementById("btnReadNow").addEventListener("click", () => readSelectedScreen(true));
+
+      function setDetailSubtab(name) {
+        state.detailSubtab = name;
+        document.querySelectorAll("[data-subtab]").forEach((b) => b.classList.toggle("active", b.dataset.subtab === name));
+        document.getElementById("subtab-screen").style.display = name === "screen" ? "flex" : "none";
+        document.getElementById("subtab-git").style.display = name === "git" ? "flex" : "none";
+        document.getElementById("subtab-spawn").style.display = name === "spawn" ? "flex" : "none";
+        if (name === "git") loadTerminalGit();
+      }
+      document.querySelectorAll("[data-subtab]").forEach((b) => {
+        b.addEventListener("click", () => setDetailSubtab(b.dataset.subtab));
+      });
+
+      async function sendTextToSelected(text, forceOverride = null) {
+        if (!state.selectedAddr || !text.trim()) return;
+        haptic(25);
+        const t = state.terminals.find((x) => x.address === state.selectedAddr);
+        const isBlocked = t && (t.status === "blocked" || t.status === "error");
+        const force = forceOverride !== null ? forceOverride : (isBlocked || document.getElementById("chkForceSend").checked);
+        try {
+          const r = await apiFetch("/api/herdr/send", {
+            method: "POST",
+            body: JSON.stringify({ address: state.selectedAddr, text: text.trim(), force }),
+          });
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            return showToast(`Error: ${err.detail || "No enviado"}`);
+          }
+          showToast(`✅ Enviado "${text.trim().slice(0, 24)}" a ${state.selectedAddr}`);
+          setTimeout(() => {
+            readSelectedScreen(true);
+            fetchTerminals();
+          }, 750);
+        } catch (e) {
+          showToast(e.message);
+        }
+      }
+
+      document.getElementById("btnQuickContinue").addEventListener("click", () => sendTextToSelected("continua", true));
+      document.getElementById("btnQuickProceed").addEventListener("click", () => sendTextToSelected("si procede", true));
+
+      document.getElementById("btnSendCustom").addEventListener("click", () => {
+        const inp = document.getElementById("customPrompt");
+        const txt = inp.value;
+        if (!txt.trim()) return;
+        inp.value = "";
+        sendTextToSelected(txt);
+      });
+
+      document.querySelectorAll("[data-key]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!state.selectedAddr) return;
+          haptic(15);
+          const k = btn.dataset.key;
+          const r = await apiFetch("/api/herdr/keys", {
+            method: "POST",
+            body: JSON.stringify({ address: state.selectedAddr, keys: [k] }),
+          });
+          if (r.ok) {
+            showToast(`Tecla [${k}] enviada`);
+            setTimeout(() => readSelectedScreen(true), 500);
+          }
+        });
+      });
+
+      document.getElementById("btnInterrupt").addEventListener("click", async () => {
+        if (!state.selectedAddr) return;
+        if (!confirm(`¿Interrumpir (Stop) el proceso actual en ${state.selectedAddr}?`)) return;
+        const r = await apiFetch("/api/herdr/interrupt", {
+          method: "POST",
+          body: JSON.stringify({ address: state.selectedAddr }),
+        });
+        if (r.ok) {
+          showToast("⏹ Señal de interrupción enviada");
+          setTimeout(() => readSelectedScreen(true), 600);
+        }
+      });
+
+      async function loadTerminalGit() {
+        if (!state.selectedAddr) return;
+        const box = document.getElementById("gitBox");
+        box.textContent = "Consultando git status y diff...";
+        try {
+          const r = await apiFetch(`/api/herdr/git/${encodeURIComponent(state.selectedAddr)}`);
+          const d = await r.json();
+          if (!r.ok) {
+            box.textContent = d.detail || "Sin repositorio Git en esta carpeta.";
+            return;
+          }
+          document.getElementById("gitCwdLabel").textContent = d.cwd;
+          box.innerHTML = "";
+          const full = `=== GIT STATUS ===\n${d.status || "(limpio)"}\n\n=== DIFF ===\n${d.diff || "(sin cambios sin guardar)"}`;
+          full.split("\n").forEach((line) => {
+            const div = document.createElement("div");
+            if (line.startsWith("+") && !line.startsWith("+++")) div.className = "diff-add";
+            else if (line.startsWith("-") && !line.startsWith("---")) div.className = "diff-del";
+            else if (line.startsWith("@@") || line.startsWith("diff ") || line.startsWith("===")) div.className = "diff-hdr";
+            div.textContent = line;
+            box.appendChild(div);
+          });
+        } catch (_) {
+          box.textContent = "Error consultando Git.";
+        }
+      }
+      document.getElementById("btnReloadGit").addEventListener("click", loadTerminalGit);
+
+      document.getElementById("btnDoSpawn").addEventListener("click", async () => {
+        if (!state.selectedAddr) return;
+        const agent = document.getElementById("spawnAgentSelect").value;
+        const prompt = document.getElementById("spawnPrompt").value.trim();
+        showToast(`Lanzando ${agent}...`);
+        const r = await apiFetch("/api/herdr/spawn", {
+          method: "POST",
+          body: JSON.stringify({ address: state.selectedAddr, agent, prompt }),
+        });
+        if (r.ok) {
+          document.getElementById("spawnPrompt").value = "";
+          showToast(`🚀 Nuevo terminal ${agent} creado en Herdr`);
+          await fetchTerminals();
+        } else {
+          showToast("Error al lanzar agente");
+        }
+      });
+
+      // --- MODO CÁTEDRA ---
+      let catedraWs = null;
+
+      async function loadDecks(refresh = false) {
+        try {
+          const r = await apiFetch(`/api/catedra/decks?refresh=${refresh}`);
+          const d = await r.json();
+          const sel = document.getElementById("deckSelect");
+          sel.innerHTML = "";
+          (d.decks || []).forEach((dk) => {
+            const opt = document.createElement("option");
+            opt.value = dk.id;
+            opt.textContent = dk.title;
+            if (dk.id === d.active_deck_id) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          updateProjectorBadge(d.projectors_connected || 0);
+          if (d.slide_state) applySlideState(d.slide_state);
+          if (d.poll) updateRemotePollUI(d.poll);
+        } catch (_) {}
+      }
+
+      document.getElementById("btnRefreshDecks").addEventListener("click", () => {
+        showToast("Buscando presentaciones .qmd y .html...");
+        loadDecks(true);
+      });
+
+      document.getElementById("btnLoadDeck").addEventListener("click", async () => {
+        const deckId = document.getElementById("deckSelect").value;
+        if (!deckId) return;
+        showToast("Cargando presentación (compilando si es .qmd)...");
+        const r = await apiFetch("/api/catedra/select-deck", {
+          method: "POST",
+          body: JSON.stringify({ deck_id: deckId }),
+        });
+        if (r.ok) {
+          showToast("✅ Presentación enviada al Proyector");
+          loadDecks(false);
+        } else {
+          const err = await r.json().catch(() => ({}));
+          showToast(err.detail || "Error cargando presentación");
+        }
+      });
+
+      document.getElementById("btnOpenProjector").addEventListener("click", async () => {
+        const r = await apiFetch("/api/catedra/open-projector", { method: "POST" });
+        if (r.ok) showToast("🖥️ Abriendo ventana de Proyector en tu monitor Ubuntu");
+      });
+
+      function updateProjectorBadge(count) {
+        const lbl = document.getElementById("projStatusLabel");
+        lbl.textContent = count > 0 ? `🟢 Proyector activo (${count})` : "⚪ Proyector cerrado";
+        lbl.style.color = count > 0 ? "#86efac" : "#94a3b8";
+      }
+
+      function applySlideState(st) {
+        document.getElementById("slideCounterVal").textContent = `${st.current_num || (st.indexh || 0) + 1} / ${st.total || "?"}`;
+        document.getElementById("slideTitleLabel").textContent = st.title || "Notas del Orador";
+        document.getElementById("speakerNotesBox").textContent = st.notes || "(Sin notas)";
+      }
+
+      document.querySelectorAll("[data-slidecmd]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          haptic(18);
+          if (catedraWs && catedraWs.readyState === WebSocket.OPEN) {
+            catedraWs.send(JSON.stringify({ type: "cmd", cmd: btn.dataset.slidecmd }));
+          } else {
+            showToast("Conecta primero el servidor");
+          }
+        });
+      });
+
+      // Teleprompter Font Size & Class Timer
+      document.getElementById("btnFontPlus").addEventListener("click", () => {
+        state.notesFontPx = Math.min(26, state.notesFontPx + 2);
+        document.getElementById("speakerNotesBox").style.fontSize = `${state.notesFontPx}px`;
+      });
+      document.getElementById("btnFontMinus").addEventListener("click", () => {
+        state.notesFontPx = Math.max(12, state.notesFontPx - 2);
+        document.getElementById("speakerNotesBox").style.fontSize = `${state.notesFontPx}px`;
+      });
+
+      setInterval(() => {
+        if (!state.timerRunning) return;
+        state.timerSec += 1;
+        const m = String(Math.floor(state.timerSec / 60)).padStart(2, "0");
+        const s = String(state.timerSec % 60).padStart(2, "0");
+        document.getElementById("classTimerVal").textContent = `${m}:${s}`;
+      }, 1000);
+
+      document.getElementById("btnTimerToggle").addEventListener("click", (e) => {
+        state.timerRunning = !state.timerRunning;
+        e.currentTarget.textContent = state.timerRunning ? "⏸" : "▶";
+      });
+      document.getElementById("btnTimerReset").addEventListener("click", () => {
+        state.timerRunning = false;
+        state.timerSec = 0;
+        document.getElementById("btnTimerToggle").textContent = "▶";
+        document.getElementById("classTimerVal").textContent = "00:00";
+      });
+
+      // Laser Touchpad
+      const laserPad = document.getElementById("laserPad");
+      let laserActive = false;
+      let lastLaserSend = 0;
+
+      function emitLaser(e, active) {
+        if (!catedraWs || catedraWs.readyState !== WebSocket.OPEN) return;
+        const now = performance.now();
+        if (active && now - lastLaserSend < 32) return;
+        lastLaserSend = now;
+        const rect = laserPad.getBoundingClientRect();
+        const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        catedraWs.send(JSON.stringify({ type: "laser", active, x, y }));
+      }
+
+      laserPad.addEventListener("pointerdown", (e) => {
+        laserActive = true;
+        laserPad.setPointerCapture(e.pointerId);
+        emitLaser(e, true);
+      });
+      laserPad.addEventListener("pointermove", (e) => {
+        if (laserActive) emitLaser(e, true);
+      });
+      laserPad.addEventListener("pointerup", (e) => {
+        laserActive = false;
+        emitLaser(e, false);
+      });
+      laserPad.addEventListener("pointercancel", (e) => {
+        laserActive = false;
+        emitLaser(e, false);
+      });
+
+      // Live Poll Controls
+      const pollPresets = {
+        abcd: ["A", "B", "C", "D"],
+        vf: ["Verdadero", "Falso"],
+        sino: ["Sí", "No"],
+      };
+      document.querySelectorAll("[data-pollpreset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.pollPreset = btn.dataset.pollpreset;
+          document.querySelectorAll("[data-pollpreset]").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+      });
+
+      function updateRemotePollUI(poll) {
+        const resBox = document.getElementById("remotePollResults");
+        const stopBtn = document.getElementById("btnStopPoll");
+        if (!poll || !poll.active) {
+          resBox.style.display = "none";
+          stopBtn.style.display = "none";
+          return;
+        }
+        stopBtn.style.display = "inline-block";
+        resBox.style.display = "block";
+        const parts = poll.options.map((o, i) => `${o}: ${poll.counts[i] || 0}`);
+        resBox.textContent = `Votos en vivo (${poll.total_votes || 0}): ${parts.join(" · ")}`;
+      }
+
+      document.getElementById("btnStartPoll").addEventListener("click", async () => {
+        const q = document.getElementById("pollQuestionInput").value.trim() || "Pregunta en clase";
+        const options = pollPresets[state.pollPreset] || pollPresets.abcd;
+        const r = await apiFetch("/api/catedra/poll/start", {
+          method: "POST",
+          body: JSON.stringify({ question: q, options }),
+        });
+        if (r.ok) {
+          const d = await r.json();
+          updateRemotePollUI(d.poll);
+          showToast("📺 QR y gráfico proyectados a la clase");
+        }
+      });
+
+      document.getElementById("btnStopPoll").addEventListener("click", async () => {
+        await apiFetch("/api/catedra/poll/stop", { method: "POST" });
+        updateRemotePollUI(null);
+        showToast("Encuesta cerrada");
+      });
+
+      // --- PAIRING & NTFY SETTINGS ---
+      function renderSelectedNetQr() {
+        if (!state.pairingData) return;
+        const nets = state.pairingData.networks || {};
+        const net = nets[state.selectedNet] || Object.values(nets)[0];
+        if (!net) return;
+        document.getElementById("pairQrContainer").innerHTML = net.qr_svg;
+        document.getElementById("pairUrlLabel").textContent = net.url;
+        document.getElementById("pairPinLabel").textContent = `PIN manual: ${state.pairingData.pin}`;
+      }
+
+      async function loadPairingInfo() {
+        try {
+          const r = await apiFetch("/api/pairing-info");
+          if (!r.ok) return;
+          const d = await r.json();
+          state.pairingData = d;
+          document.getElementById("ntfyTopicInput").value = d.ntfy_topic || "";
+          const sw = document.getElementById("netSwitchRow");
+          sw.innerHTML = "";
+          Object.keys(d.networks || {}).forEach((k) => {
+            const b = document.createElement("button");
+            b.className = `btn sm ${k === state.selectedNet ? "active" : ""}`;
+            b.textContent = k === "tailscale" ? `🌐 Tailscale (${d.networks[k].ip})` : `📶 Wi-Fi (${d.networks[k].ip})`;
+            b.addEventListener("click", () => {
+              state.selectedNet = k;
+              loadPairingInfo();
+            });
+            sw.appendChild(b);
+          });
+          renderSelectedNetQr();
+        } catch (_) {}
+      }
+
+      document.getElementById("btnCopyVsCodeUrl").addEventListener("click", async () => {
+        const url = buildVsCodeUrl();
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast("📋 Enlace de VS Code copiado");
+        } catch (_) {
+          prompt("Copia este enlace de VS Code:", url);
+        }
+      });
+
+      document.getElementById("btnOpenMirror").addEventListener("click", async () => {
+        haptic(20);
+        const r = await apiFetch("/api/mirror/open", { method: "POST" });
+        if (r.ok) showToast("📱 Espejo de iPhone abierto en Ubuntu");
+      });
+
+      document.getElementById("btnStopMirror").addEventListener("click", async () => {
+        haptic(20);
+        const r = await apiFetch("/api/mirror/stop", { method: "POST" });
+        if (r.ok) showToast("⏹ Transmisión de espejo detenida");
+      });
+
+      document.getElementById("btnSaveNtfy").addEventListener("click", async () => {
+        const topic = document.getElementById("ntfyTopicInput").value.trim();
+        const r = await apiFetch("/api/settings/ntfy", {
+          method: "POST",
+          body: JSON.stringify({ ntfy_topic: topic }),
+        });
+        if (r.ok) showToast(topic ? "✅ Canal ntfy guardado" : "Alertas ntfy desactivadas");
+      });
+
+      document.getElementById("btnTestNtfy").addEventListener("click", async () => {
+        const topic = document.getElementById("ntfyTopicInput").value.trim();
+        if (topic) {
+          await apiFetch("/api/settings/ntfy", { method: "POST", body: JSON.stringify({ ntfy_topic: topic }) });
+        }
+        const r = await apiFetch("/api/settings/ntfy-test", { method: "POST" });
+        if (r.ok) showToast("🔔 Notificación push enviada a ntfy");
+        else showToast("Escribe primero un nombre de canal ntfy");
+      });
+
+      // --- WebSockets ---
+      let adminWs = null;
+      function connectSockets() {
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        const tokParam = encodeURIComponent(state.token);
+
+        if (adminWs) adminWs.close();
+        adminWs = new WebSocket(`${proto}://${location.host}/ws/admin?token=${tokParam}`);
+        adminWs.onopen = () => document.getElementById("wsDot").classList.add("ok");
+        adminWs.onclose = () => {
+          document.getElementById("wsDot").classList.remove("ok");
+          setTimeout(() => {
+            if (state.token) connectSockets();
+          }, 2200);
+        };
+        adminWs.onmessage = (ev) => {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "terminals") {
+            state.terminals = msg.terminals || [];
+            renderTerminals();
+          } else if (msg.type === "alert" && msg.terminal) {
+            haptic([80, 50, 80]);
+            showToast(`⚠️ ${msg.terminal.where} se detuvo (${msg.terminal.status})`);
+          }
+        };
+
+        if (catedraWs) catedraWs.close();
+        catedraWs = new WebSocket(`${proto}://${location.host}/ws/catedra?role=remote&token=${tokParam}`);
+        catedraWs.onmessage = (ev) => {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "init") {
+            updateProjectorBadge(msg.projectors_connected || 0);
+            if (msg.slide_state) applySlideState(msg.slide_state);
+            if (msg.poll) updateRemotePollUI(msg.poll);
+          } else if (msg.type === "projector_count") {
+            updateProjectorBadge(msg.count || 0);
+          } else if (msg.type === "slide_state" && msg.state) {
+            applySlideState(msg.state);
+          } else if (msg.type === "poll_update") {
+            updateRemotePollUI(msg.poll);
+          }
+        };
+      }
+
+      async function bootApp() {
+        const profBtn = document.getElementById("btnInstallIosProfile");
+        if (profBtn && state.token) {
+          profBtn.href = `/instalar-apps.mobileconfig?token=${encodeURIComponent(state.token)}`;
+        }
+        const qGrid = document.getElementById("quickAppsGrid");
+        if (qGrid) {
+          const h = location.hostname || "127.0.0.1";
+          const tk = encodeURIComponent(state.token);
+          const apps = [
+            ["⚡ Ubuntu Drop", `http://${h}:8796/drop?token=${tk}`],
+            ["📊 R Pocket Lab", `http://${h}:8796/r?token=${tk}`],
+            ["🖥️ Ubuntu Deck", `http://${h}:8796/deck?token=${tk}`],
+            ["🏥 FHIR Pocket", `http://${h}:8796/fhir?token=${tk}`],
+            ["🕹️ GPS 3D Pocket", `http://${h}:8765/?token=${tk}`],
+            ["💻 VS Code Local", `http://${h}:8795/?folder=`],
+          ];
+          qGrid.innerHTML = apps.map(([lbl, u]) =>
+            `<a class="btn sm" href="${u}" target="_blank" rel="noopener" style="text-decoration:none;justify-content:flex-start;">${lbl}</a>`
+          ).join("");
+        }
+        await Promise.all([fetchTerminals(), fetchVsCodeInfo()]);
+        connectSockets();
+        if (state.selectedAddr) {
+          openTerminalDetail(state.selectedAddr);
+        }
+      }
+
+      bootApp();
+    })();
+  </script>
+</body>
+</html>

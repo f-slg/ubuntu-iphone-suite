@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ubuntu Deck" />
+  <link rel="manifest" href="/manifest/deck.json?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/deck-180.png?v=2" />
+  <title>Ubuntu Stream Deck & Monitor</title>
+  <style>
+    :root {
+      --bg:#0b0914; --card:#151324; --card2:#211e36; --border:rgba(148,163,184,.18);
+      --text:#f8fafc; --muted:#94a3b8; --accent:#fb923c; --cyan:#38bdf8; --green:#22c55e; --red:#ef4444; --purple:#c084fc;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html, body { height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; overflow:hidden; }
+    .app { display:flex; flex-direction:column; height:100dvh; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+    header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:rgba(21,19,36,.95); border-bottom:1px solid var(--border); }
+    main { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:11px; -webkit-overflow-scrolling:touch; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:9px; }
+    .gauges { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .gauge { background:var(--card2); border:1px solid var(--border); border-radius:13px; padding:10px 8px; text-align:center; }
+    .g-val { font-size:19px; font-weight:800; margin-top:2px; }
+    .g-sub { font-size:10.5px; color:var(--muted); margin-top:2px; }
+    .bar-bg { height:6px; background:#090812; border-radius:99px; overflow:hidden; margin-top:6px; }
+    .bar-fill { height:100%; border-radius:99px; transition:width .35s; }
+    .deck-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+    .pad { border:none; border-radius:16px; padding:14px 8px; color:#fff; font-weight:800; font-size:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; cursor:pointer; box-shadow:0 8px 18px rgba(0,0,0,.35); }
+    .pad:active { transform:scale(.94); }
+    .pad .ico { font-size:24px; }
+    .c-orange { background:linear-gradient(135deg,#ea580c,#c2410c); }
+    .c-blue { background:linear-gradient(135deg,#0284c7,#1d4ed8); }
+    .c-green { background:linear-gradient(135deg,#16a34a,#15803d); }
+    .c-purple { background:linear-gradient(135deg,#9333ea,#6d28d9); }
+    .c-slate { background:linear-gradient(135deg,#334155,#1e293b); border:1px solid var(--border); }
+    .c-red { background:linear-gradient(135deg,#dc2626,#991b1b); }
+    .proc-row { display:flex; align-items:center; justify-content:space-between; padding:8px 10px; background:var(--card2); border-radius:11px; font-size:12.5px; }
+    .btn { border:1px solid var(--border); background:var(--card2); color:var(--text); font-weight:700; font-size:12px; padding:7px 11px; border-radius:10px; cursor:pointer; }
+    .btn.danger { background:rgba(239,68,68,.18); border-color:rgba(239,68,68,.45); color:#fca5a5; }
+    input { width:100%; background:#07060e; border:1px solid var(--border); color:#fff; border-radius:11px; padding:9px 11px; font-size:13.5px; outline:none; }
+    .login { position:fixed; inset:0; background:var(--bg); z-index:99; display:none; align-items:center; justify-content:center; padding:24px; }
+    .login.show { display:flex; }
+    .toast { position:fixed; top:calc(env(safe-area-inset-top) + 56px); left:50%; transform:translateX(-50%); background:#0f172a; border:1px solid var(--accent); padding:8px 15px; border-radius:99px; font-size:12.5px; font-weight:700; opacity:0; pointer-events:none; transition:.2s; z-index:90; }
+    .toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="login">
+    <div class="card" style="width:100%;max-width:330px;text-align:center;">
+      <div style="font-size:34px;">🖥️</div>
+      <div style="font-size:18px;font-weight:800;">Ubuntu Deck</div>
+      <div style="font-size:12.5px;color:var(--muted);">Ingresa tu PIN de 6 dígitos</div>
+      <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN (ej. 000000)" style="text-align:center;font-size:18px;letter-spacing:3px;" />
+      <button class="btn c-orange" id="btnLogin" style="padding:11px;color:#fff;border:none;">Entrar</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <header>
+      <div style="font-weight:800;font-size:17px;">🖥️ Ubuntu Deck</div>
+      <span id="liveMeta" style="font-size:11.5px;color:var(--accent);font-weight:700;">Conectando...</span>
+    </header>
+
+    <main>
+      <!-- LIVE TELEMETRY -->
+      <div class="gauges">
+        <div class="gauge">
+          <div style="font-size:10.5px;color:var(--muted);font-weight:700;">CPU</div>
+          <div id="valCpu" class="g-val" style="color:var(--cyan);">--%</div>
+          <div id="subCpu" class="g-sub">-- núcleos</div>
+          <div class="bar-bg"><div id="barCpu" class="bar-fill" style="width:0%;background:var(--cyan);"></div></div>
+        </div>
+        <div class="gauge">
+          <div style="font-size:10.5px;color:var(--muted);font-weight:700;">RAM</div>
+          <div id="valRam" class="g-val" style="color:var(--purple);">--%</div>
+          <div id="subRam" class="g-sub">-- / -- GB</div>
+          <div class="bar-bg"><div id="barRam" class="bar-fill" style="width:0%;background:var(--purple);"></div></div>
+        </div>
+        <div class="gauge">
+          <div style="font-size:10.5px;color:var(--muted);font-weight:700;">DISCO</div>
+          <div id="valDisk" class="g-val" style="color:var(--green);">--%</div>
+          <div id="subDisk" class="g-sub">-- / -- GB</div>
+          <div class="bar-bg"><div id="barDisk" class="bar-fill" style="width:0%;background:var(--green);"></div></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:9px 12px;flex-direction:row;justify-content:space-between;font-size:12px;color:var(--muted);">
+        <span id="netVal">🌐 Red: ↓0 / ↑0 KB/s</span>
+        <span id="volVal">🔊 Audio: --%</span>
+        <span id="tempVal">🌡️ --</span>
+      </div>
+
+      <!-- STREAM DECK BUTTON PADS -->
+      <div class="card">
+        <div style="font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;">Stream Deck · Control Remoto</div>
+        <div class="deck-grid">
+          <button class="pad c-blue" data-act="vol_down"><span class="ico">🔉</span><span>Vol −</span></button>
+          <button class="pad c-slate" data-act="vol_mute"><span class="ico">🔇</span><span>Silencio</span></button>
+          <button class="pad c-blue" data-act="vol_up"><span class="ico">🔊</span><span>Vol +</span></button>
+
+          <button class="pad c-orange" data-act="lock_screen"><span class="ico">🔒</span><span>Bloquear PC</span></button>
+          <button class="pad c-purple" data-act="screen_blank"><span class="ico">🌙</span><span>Apagar Pant.</span></button>
+          <button class="pad c-green" data-act="wake_screen"><span class="ico">☀️</span><span>Despertar</span></button>
+
+          <button class="pad c-slate" data-act="open_drop"><span class="ico">📂</span><span>Abrir Drop</span></button>
+          <a class="pad c-slate" href="/drop" style="text-decoration:none;"><span class="ico">⚡</span><span>Ubuntu Drop</span></a>
+          <a class="pad c-slate" href="/r" style="text-decoration:none;"><span class="ico">📊</span><span>R Pocket</span></a>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <input id="pingMsg" type="text" placeholder="Enviar aviso emergente al monitor..." />
+          <button class="btn c-orange" id="btnSendPing" style="color:#fff;border:none;white-space:nowrap;">🔔 Enviar</button>
+        </div>
+      </div>
+
+      <!-- TOP PROCESSES -->
+      <div class="card">
+        <div style="font-size:13px;font-weight:800;">⚙️ Procesos activos en Ubuntu (R, Quarto, Agentes)</div>
+        <div id="procList" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      const qs = new URLSearchParams(location.search);
+      if (qs.get("token")) {
+        localStorage.setItem("pocket_token", qs.get("token"));
+        document.cookie = `pocket_token=${encodeURIComponent(qs.get("token"))}; path=/; max-age=${86400*90}; SameSite=Lax`;
+        history.replaceState({}, "", location.pathname);
+      }
+      let token = localStorage.getItem("pocket_token") || localStorage.getItem("herdr_token") || "";
+
+      const toastEl = document.getElementById("toast");
+      let tt = null;
+      function toast(m) {
+        toastEl.textContent = m; toastEl.classList.add("show");
+        clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove("show"), 2300);
+      }
+
+      async function api(path, opts = {}) {
+        const headers = { ...(opts.headers || {}) };
+        if (token) headers["X-Pocket-Token"] = token;
+        if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+        const r = await fetch(path, { ...opts, headers });
+        if (r.status === 401) {
+          document.getElementById("loginModal").classList.add("show");
+          throw new Error("Auth");
+        }
+        return r;
+      }
+
+      document.getElementById("btnLogin").onclick = async () => {
+        const v = document.getElementById("pinInp").value.trim();
+        const r = await fetch("/api/auth/login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({pin_or_token:v}) });
+        if (!r.ok) return toast("PIN incorrecto");
+        const d = await r.json();
+        token = d.token; localStorage.setItem("pocket_token", token);
+        document.getElementById("loginModal").classList.remove("show");
+        connectWs();
+      };
+
+      document.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
+        if (navigator.vibrate) navigator.vibrate(18);
+        const act = b.dataset.act;
+        if (act === "lock_screen" && !confirm("¿Bloquear la sesión de pantalla de tu Ubuntu?")) return;
+        const r = await api("/api/deck/action", { method:"POST", body:JSON.stringify({ action: act }) });
+        const d = await r.json();
+        if (r.ok) toast(d.msg || "Listo");
+      });
+
+      document.getElementById("btnSendPing").onclick = async () => {
+        const inp = document.getElementById("pingMsg");
+        if (!inp.value.trim()) return;
+        const r = await api("/api/deck/action", { method:"POST", body:JSON.stringify({ action:"notify", message:inp.value }) });
+        if (r.ok) { inp.value = ""; toast("🔔 Aviso mostrado en Ubuntu"); }
+      };
+
+      let ws = null;
+      function connectWs() {
+        if (ws) ws.close();
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        ws = new WebSocket(`${proto}://${location.host}/ws/deck?token=${encodeURIComponent(token)}`);
+        ws.onopen = () => { document.getElementById("liveMeta").textContent = "🟢 En vivo"; };
+        ws.onclose = (ev) => {
+          document.getElementById("liveMeta").textContent = "⚪ Reconectando...";
+          if (ev.code === 4401) document.getElementById("loginModal").classList.add("show");
+          else setTimeout(connectWs, 2500);
+        };
+        ws.onmessage = (ev) => {
+          const d = JSON.parse(ev.data);
+          document.getElementById("valCpu").textContent = `${d.cpu_pct}%`;
+          document.getElementById("subCpu").textContent = `${d.cores} hilos · ${d.uptime_h}h`;
+          document.getElementById("barCpu").style.width = `${Math.min(100, d.cpu_pct)}%`;
+
+          document.getElementById("valRam").textContent = `${d.ram_pct}%`;
+          document.getElementById("subRam").textContent = `${d.ram_used_gb}/${d.ram_total_gb} GB`;
+          document.getElementById("barRam").style.width = `${Math.min(100, d.ram_pct)}%`;
+
+          document.getElementById("valDisk").textContent = `${d.disk_pct}%`;
+          document.getElementById("subDisk").textContent = `${d.disk_used_gb}/${d.disk_total_gb} GB`;
+          document.getElementById("barDisk").style.width = `${Math.min(100, d.disk_pct)}%`;
+
+          document.getElementById("netVal").textContent = `🌐 ↓${d.rx_kbps} / ↑${d.tx_kbps} KB/s`;
+          document.getElementById("volVal").textContent = d.audio.muted ? "🔇 Silenciado" : `🔊 ${d.audio.percent}%`;
+          document.getElementById("tempVal").textContent = d.temp_c ? `🌡️ ${d.temp_c}°C` : (d.battery ? `🔋 ${d.battery.percent}%` : "⚡ AC");
+
+          const pl = document.getElementById("procList");
+          pl.innerHTML = "";
+          (d.top_procs || []).forEach(p => {
+            const row = document.createElement("div");
+            row.className = "proc-row";
+            row.innerHTML = `<div><strong>${p.name}</strong> <span style="color:var(--muted);font-size:11px;">PID ${p.pid}</span><div style="font-size:11px;color:var(--muted);">CPU ${p.cpu}% · RAM ${p.mem_mb} MB</div></div>`;
+            const kb = document.createElement("button");
+            kb.className = "btn danger";
+            kb.textContent = "⏹";
+            kb.onclick = async () => {
+              if (!confirm(`¿Terminar proceso ${p.name} (PID ${p.pid})?`)) return;
+              const r = await api("/api/deck/action", { method:"POST", body:JSON.stringify({ action:"kill_pid", pid:p.pid }) });
+              const res = await r.json();
+              toast(res.msg || res.detail || "Enviado");
+            };
+            row.appendChild(kb);
+            pl.appendChild(row);
+          });
+        };
+      }
+      connectWs();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Proyector · Modo Cátedra</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; color: #f8fafc; }
+    #deckFrame { width: 100%; height: 100%; border: none; display: block; }
+
+    /* Glowing Red Laser Pointer */
+    #laserDot {
+      position: fixed;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 15%, #ff1e1e 55%, rgba(255, 0, 0, 0) 100%);
+      box-shadow: 0 0 18px 6px rgba(255, 30, 30, 0.85);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 9000;
+      display: none;
+    }
+
+    /* Live QR Classroom Poll Overlay */
+    #pollOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 8500;
+      background: rgba(9, 13, 22, 0.94);
+      backdrop-filter: blur(14px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+    }
+    #pollOverlay.show { display: flex; }
+    .poll-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 44px;
+      width: 100%;
+      max-width: 1180px;
+      align-items: center;
+    }
+    .qr-card {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 20px;
+      border-radius: 22px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .qr-card svg { width: 100%; height: auto; display: block; }
+    .qr-url {
+      margin-top: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #0284c7;
+      word-break: break-all;
+    }
+    .poll-main h1 { font-size: 34px; line-height: 1.25; margin-bottom: 24px; }
+    .poll-bars { display: flex; flex-direction: column; gap: 16px; }
+    .bar-row { background: rgba(30, 41, 59, 0.8); border-radius: 14px; padding: 14px 18px; border: 1px solid rgba(148,163,184,0.2); }
+    .bar-head { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .bar-track { width: 100%; height: 18px; background: rgba(15,23,42,0.9); border-radius: 999px; overflow: hidden; }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .poll-total { margin-top: 20px; font-size: 18px; color: #94a3b8; font-weight: 600; }
+
+    /* Subtle floating corner buttons on hover */
+    .corner-bar {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 9500;
+      display: flex;
+      gap: 8px;
+      opacity: 0.18;
+      transition: opacity 0.2s ease;
+    }
+    .corner-bar:hover { opacity: 1; }
+    .c-btn {
+      background: rgba(15, 23, 42, 0.9);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #pairModal {
+      position: fixed;
+      inset: 0;
+      z-index: 9800;
+      background: rgba(9, 13, 22, 0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #pairModal.show { display: flex; }
+    .pair-box {
+      background: #111827;
+      border: 1px solid rgba(56,189,248,0.4);
+      border-radius: 20px;
+      padding: 26px;
+      width: 350px;
+      text-align: center;
+    }
+    .pair-qr { background: #fff; border-radius: 14px; padding: 12px; margin: 14px 0; }
+    .pair-qr svg { width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <iframe id="deckFrame" src="/demo-slides" allow="fullscreen"></iframe>
+  <div id="laserDot"></div>
+
+  <div id="pollOverlay">
+    <div class="poll-grid">
+      <div class="qr-card">
+        <div style="font-size:13px;font-weight:800;text-transform:uppercase;color:#475569;margin-bottom:8px;">
+          Escanea para votar en vivo
+        </div>
+        <div id="pollQrSvg"></div>
+        <div id="pollUrl" class="qr-url"></div>
+      </div>
+      <div class="poll-main">
+        <h1 id="pollQuestion"></h1>
+        <div id="pollBars" class="poll-bars"></div>
+        <div id="pollTotal" class="poll-total">0 respuestas recibidas</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="corner-bar">
+    <button class="c-btn" id="btnShowPair">📱 Conectar mi iPhone (QR)</button>
+    <button class="c-btn" id="btnFullscreen">⛶ Pantalla completa</button>
+  </div>
+
+  <div id="pairModal">
+    <div class="pair-box">
+      <h3 style="margin-bottom:6px;">Conectar Herdr Pocket en iPhone</h3>
+      <p style="font-size:12.5px;color:#94a3b8;">Escanea con la cámara de tu iPhone en la misma red Wi-Fi:</p>
+      <div id="pairQrBox" class="pair-qr">Cargando QR...</div>
+      <div id="pairPinText" style="font-size:13px;color:#38bdf8;font-weight:700;margin-bottom:14px;"></div>
+      <button class="c-btn" onclick="document.getElementById('pairModal').classList.remove('show')">Cerrar</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const frame = document.getElementById("deckFrame");
+      const laser = document.getElementById("laserDot");
+      const pollOverlay = document.getElementById("pollOverlay");
+      let ws = null;
+      let hookedWin = null;
+
+      function getReveal() {
+        try {
+          return frame.contentWindow && frame.contentWindow.Reveal;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function extractSlideState() {
+        const rev = getReveal();
+        if (!rev || typeof rev.getIndices !== "function") return;
+        const idx = rev.getIndices();
+        const slide = typeof rev.getCurrentSlide === "function" ? rev.getCurrentSlide() : null;
+        let title = "";
+        let notes = "";
+        if (slide) {
+          const h = slide.querySelector("h1, h2, h3, h4");
+          if (h) title = h.textContent.trim();
+          const aside = slide.querySelector("aside.notes");
+          if (aside) notes = aside.textContent.trim();
+          else if (slide.dataset && slide.dataset.notes) notes = slide.dataset.notes.trim();
+        }
+        const total = typeof rev.getTotalSlides === "function" ? rev.getTotalSlides() : 0;
+        const slideNum = typeof rev.getSlidePastCount === "function" ? rev.getSlidePastCount() + 1 : (idx.h || 0) + 1;
+        const payload = {
+          indexh: idx.h || 0,
+          indexv: idx.v || 0,
+          current_num: slideNum,
+          total: total || 1,
+          title: title || `Diapositiva ${slideNum}`,
+          notes: notes || "(Sin notas de orador en esta diapositiva)",
+          paused: typeof rev.isPaused === "function" ? rev.isPaused() : false,
+          overview: typeof rev.isOverview === "function" ? rev.isOverview() : false,
+        };
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "slide_state", state: payload }));
+        }
+      }
+
+      function tryHookReveal() {
+        const rev = getReveal();
+        if (!rev || hookedWin === frame.contentWindow) return;
+        if (typeof rev.on === "function") {
+          hookedWin = frame.contentWindow;
+          rev.on("ready", extractSlideState);
+          rev.on("slidechanged", extractSlideState);
+          rev.on("paused", extractSlideState);
+          rev.on("resumed", extractSlideState);
+          rev.on("overviewshown", extractSlideState);
+          rev.on("overviewhidden", extractSlideState);
+          setTimeout(extractSlideState, 150);
+        }
+      }
+
+      frame.addEventListener("load", () => {
+        hookedWin = null;
+        let tries = 0;
+        const iv = setInterval(() => {
+          tryHookReveal();
+          if (hookedWin || ++tries > 30) clearInterval(iv);
+        }, 200);
+      });
+
+      function execCommand(cmd) {
+        const rev = getReveal();
+        if (!rev) return;
+        if (cmd === "next") rev.next();
+        else if (cmd === "prev") rev.prev();
+        else if (cmd === "left") rev.left();
+        else if (cmd === "right") rev.right();
+        else if (cmd === "up") rev.up();
+        else if (cmd === "down") rev.down();
+        else if (cmd === "first") rev.slide(0, 0, 0);
+        else if (cmd === "blackout" && rev.togglePause) rev.togglePause();
+        else if (cmd === "overview" && rev.toggleOverview) rev.toggleOverview();
+        setTimeout(extractSlideState, 60);
+      }
+
+      function renderPoll(poll) {
+        if (!poll || !poll.active) {
+          pollOverlay.classList.remove("show");
+          return;
+        }
+        pollOverlay.classList.add("show");
+        document.getElementById("pollQrSvg").innerHTML = poll.qr_svg || "";
+        document.getElementById("pollUrl").textContent = poll.vote_url || "";
+        document.getElementById("pollQuestion").textContent = poll.question;
+        const total = poll.total_votes || 0;
+        document.getElementById("pollTotal").textContent = `${total} respuesta(s) en vivo`;
+
+        const bars = document.getElementById("pollBars");
+        bars.innerHTML = "";
+        poll.options.forEach((opt, i) => {
+          const c = poll.counts[i] || 0;
+          const pct = total > 0 ? Math.round((c / total) * 100) : 0;
+          const row = document.createElement("div");
+          row.className = "bar-row";
+          const head = document.createElement("div");
+          head.className = "bar-head";
+          const lbl = document.createElement("span");
+          lbl.textContent = opt;
+          const val = document.createElement("span");
+          val.style.color = "#38bdf8";
+          val.textContent = `${c} (${pct}%)`;
+          head.append(lbl, val);
+
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const fill = document.createElement("div");
+          fill.className = "bar-fill";
+          fill.style.width = `${pct}%`;
+          track.appendChild(fill);
+          row.append(head, track);
+          bars.appendChild(row);
+        });
+      }
+
+      function connectWS() {
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        ws = new WebSocket(`${proto}://${location.host}/ws/catedra?role=projector`);
+        ws.onmessage = (ev) => {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "init") {
+            if (msg.deck?.url && !frame.src.endsWith(msg.deck.url)) {
+              frame.src = msg.deck.url;
+            } else {
+              setTimeout(extractSlideState, 200);
+            }
+            renderPoll(msg.poll);
+          } else if (msg.type === "load_deck" && msg.deck?.url) {
+            frame.src = msg.deck.url;
+          } else if (msg.type === "cmd") {
+            execCommand(msg.cmd);
+          } else if (msg.type === "laser") {
+            if (msg.active) {
+              laser.style.display = "block";
+              laser.style.left = `${(msg.x * 100).toFixed(2)}%`;
+              laser.style.top = `${(msg.y * 100).toFixed(2)}%`;
+            } else {
+              laser.style.display = "none";
+            }
+          } else if (msg.type === "poll_update") {
+            renderPoll(msg.poll);
+          }
+        };
+        ws.onclose = () => setTimeout(connectWS, 1500);
+      }
+      connectWS();
+
+      document.getElementById("btnFullscreen").addEventListener("click", () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+      });
+
+      document.getElementById("btnShowPair").addEventListener("click", async () => {
+        const modal = document.getElementById("pairModal");
+        modal.classList.add("show");
+        try {
+          const r = await fetch("/api/pairing-info");
+          const d = await r.json();
+          const net = d.networks.wifi || d.networks.tailscale || Object.values(d.networks)[0];
+          document.getElementById("pairQrBox").innerHTML = net ? net.qr_svg : "Sin red";
+          document.getElementById("pairPinText").textContent = `PIN de acceso: ${d.pin} · ${net ? net.ip + ":" + d.port : ""}`;
+        } catch (_) {
+          document.getElementById("pairQrBox").textContent = "Ábrelo desde localhost en Ubuntu para ver el QR.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

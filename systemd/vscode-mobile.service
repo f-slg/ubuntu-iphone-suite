@@ -1,0 +1,12 @@
+[Unit]
+Description=VS Code Web Mobile Server - Safari & Tailscale (Port 8795)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/vscode-mobile/start.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

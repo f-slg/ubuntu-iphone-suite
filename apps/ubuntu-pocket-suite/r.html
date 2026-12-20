@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="R Pocket" />
+  <link rel="manifest" href="/manifest/r.json?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/r-180.png?v=2" />
+  <title>R Pocket Lab</title>
+  <style>
+    :root {
+      --bg:#08101d; --card:#101a2c; --card2:#1a2740; --border:rgba(148,163,184,.2);
+      --text:#f8fafc; --muted:#94a3b8; --accent:#2dd4bf; --blue:#38bdf8; --green:#22c55e;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html, body { height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; overflow:hidden; }
+    .app { display:flex; flex-direction:column; height:100dvh; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+    header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:rgba(16,26,44,.94); border-bottom:1px solid var(--border); }
+    main { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:11px; -webkit-overflow-scrolling:touch; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:9px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .chips { display:flex; gap:7px; overflow-x:auto; padding-bottom:3px; }
+    .chip { white-space:nowrap; background:var(--card2); border:1px solid var(--border); color:#ccfbf1; font-size:12px; font-weight:700; padding:7px 11px; border-radius:99px; cursor:pointer; }
+    .btn { border:1px solid var(--border); background:var(--card2); color:var(--text); font-weight:700; font-size:13.5px; padding:10px 14px; border-radius:12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; }
+    .btn:active { transform:scale(.97); }
+    .btn.primary { background:linear-gradient(135deg,#0d9488,#2563eb); border:none; color:#fff; }
+    .btn.sm { font-size:12px; padding:7px 10px; border-radius:10px; }
+    .grow { flex:1; }
+    textarea, input { width:100%; background:#040812; border:1px solid var(--border); color:#e2e8f0; border-radius:12px; padding:11px; font-size:13px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; line-height:1.42; outline:none; }
+    .console-out { background:#04070e; border:1px solid var(--border); border-radius:12px; padding:11px; font-family:ui-monospace,SFMono-Regular,monospace; font-size:12px; line-height:1.4; white-space:pre-wrap; word-break:break-word; color:#cbd5e1; max-height:36vh; overflow-y:auto; }
+    .plot-box { background:#fff; border-radius:14px; overflow:hidden; border:1px solid var(--border); display:flex; flex-direction:column; }
+    .plot-box img { width:100%; height:auto; display:block; }
+    .plot-bar { background:var(--card2); padding:8px 10px; display:flex; justify-content:space-between; align-items:center; }
+    .login { position:fixed; inset:0; background:var(--bg); z-index:99; display:none; align-items:center; justify-content:center; padding:24px; }
+    .login.show { display:flex; }
+    .toast { position:fixed; top:calc(env(safe-area-inset-top) + 56px); left:50%; transform:translateX(-50%); background:#0f172a; border:1px solid var(--accent); padding:8px 15px; border-radius:99px; font-size:12.5px; font-weight:700; opacity:0; pointer-events:none; transition:.2s; z-index:90; }
+    .toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="login">
+    <div class="card" style="width:100%;max-width:330px;text-align:center;">
+      <div style="font-size:34px;">📊</div>
+      <div style="font-size:18px;font-weight:800;">R Pocket Lab</div>
+      <div style="font-size:12.5px;color:var(--muted);">Ingresa tu PIN de 6 dígitos</div>
+      <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN (ej. 000000)" style="text-align:center;font-size:18px;letter-spacing:3px;" />
+      <button class="btn primary" id="btnLogin">Entrar</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <header>
+      <div style="font-weight:800;font-size:17px;">📊 R Pocket Lab</div>
+      <span id="runMeta" style="font-size:11.5px;color:var(--accent);font-weight:700;">R · geoecu · pobecu · ggplot2</span>
+    </header>
+
+    <main>
+      <div class="card">
+        <div style="font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;">Plantillas rápidas con tus paquetes</div>
+        <div class="chips">
+          <button class="chip" data-preset="mapa">🇪🇨 Mapa Ecuador (geoecu + pobecu)</button>
+          <button class="chip" data-preset="piramide">👥 Pirámide Poblacional (pobecu)</button>
+          <button class="chip" data-preset="tendencia">📈 Proyección 1990-2035 (pobecu)</button>
+          <button class="chip" data-preset="fhir">🏥 Estado fhirviews</button>
+        </div>
+        <textarea id="rCode" rows="8" spellcheck="false"></textarea>
+        <div class="row">
+          <button class="btn primary grow" id="btnRunR">▶ Ejecutar en R (Retina HD)</button>
+          <button class="btn sm" id="btnClearR">Limpiar</button>
+        </div>
+      </div>
+
+      <div id="plotsArea" style="display:none;flex-direction:column;gap:10px;"></div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <span style="font-size:13px;font-weight:800;">📟 Salida de Consola R</span>
+          <span id="elapsedBadge" style="font-size:11px;color:var(--muted);"></span>
+        </div>
+        <div id="rOut" class="console-out">Toca una plantilla arriba o escribe código R y presiona Ejecutar.</div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      const qs = new URLSearchParams(location.search);
+      if (qs.get("token")) {
+        localStorage.setItem("pocket_token", qs.get("token"));
+        document.cookie = `pocket_token=${encodeURIComponent(qs.get("token"))}; path=/; max-age=${86400*90}; SameSite=Lax`;
+        history.replaceState({}, "", location.pathname);
+      }
+      let token = localStorage.getItem("pocket_token") || localStorage.getItem("herdr_token") || "";
+
+      const PRESETS = {
+        mapa: `library(geoecu)\nlibrary(pobecu)\nlibrary(dplyr)\nlibrary(ggplot2)\n\nprov_sf <- reubicar_galapagos(read_provincias())\npob_2026 <- pob_provincias |>\n  filter(anio == 2026, area == "total") |>\n  summarise(pob_mill = sum(poblacion) / 1e6, .by = dpa_provin)\n\nmapa <- left_join(prov_sf, pob_2026, by = "dpa_provin")\nggplot(mapa) +\n  geom_sf(aes(fill = pob_mill), color = "white", linewidth = 0.25) +\n  scale_fill_viridis_c(option = "plasma", name = "Millones") +\n  labs(title = "Población Provincial del Ecuador (2026)",\n       subtitle = "Generado en vivo desde iPhone con geoecu + pobecu") +\n  theme_minimal(base_size = 13)`,
+        piramide: `library(pobecu)\nlibrary(dplyr)\nlibrary(ggplot2)\n\npir <- pob_nacional |>\n  filter(anio == 2026, area == "total") |>\n  mutate(pob_k = ifelse(sexo == "hombre", -poblacion/1e3, poblacion/1e3))\n\nggplot(pir, aes(x = grupo_edad, y = pob_k, fill = sexo)) +\n  geom_col(width = 0.82) +\n  coord_flip() +\n  scale_y_continuous(labels = function(x) paste0(abs(x), "k")) +\n  scale_fill_manual(values = c("hombre" = "#0284c7", "mujer" = "#ec4899")) +\n  labs(title = "Pirámide Poblacional Ecuador 2026",\n       x = "Grupo de edad", y = "Miles de habitantes", fill = "Sexo") +\n  theme_minimal(base_size = 13)`,
+        tendencia: `library(pobecu)\nlibrary(dplyr)\nlibrary(ggplot2)\n\nserie <- pob_nacional |>\n  filter(area == "total") |>\n  summarise(millones = sum(poblacion)/1e6, .by = anio)\n\nprint(tail(serie, 6))\nggplot(serie, aes(anio, millones)) +\n  geom_line(linewidth = 1.4, color = "#0d9488") +\n  geom_point(size = 2.4, color = "#0f766e") +\n  labs(title = "Evolución Demográfica del Ecuador",\n       x = "Año", y = "Población (Millones)") +\n  theme_minimal(base_size = 13)`,
+        fhir: `library(fhirviews)\ncat("fhirviews disponible:", fhir_disponible(), "\\n")\ncat("Motor Rust cargado:", fhir_componente_rust(), "\\n")\nprint(ls("package:fhirviews"))`
+      };
+
+      document.getElementById("rCode").value = PRESETS.mapa;
+
+      const toastEl = document.getElementById("toast");
+      let tt = null;
+      function toast(m) {
+        toastEl.textContent = m; toastEl.classList.add("show");
+        clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      async function api(path, opts = {}) {
+        const headers = { ...(opts.headers || {}) };
+        if (token) headers["X-Pocket-Token"] = token;
+        if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+        const r = await fetch(path, { ...opts, headers });
+        if (r.status === 401) {
+          document.getElementById("loginModal").classList.add("show");
+          throw new Error("Auth");
+        }
+        return r;
+      }
+
+      document.getElementById("btnLogin").onclick = async () => {
+        const v = document.getElementById("pinInp").value.trim();
+        const r = await fetch("/api/auth/login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({pin_or_token:v}) });
+        if (!r.ok) return toast("PIN incorrecto");
+        const d = await r.json();
+        token = d.token; localStorage.setItem("pocket_token", token);
+        document.getElementById("loginModal").classList.remove("show");
+      };
+
+      document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
+        document.getElementById("rCode").value = PRESETS[b.dataset.preset] || "";
+        runR();
+      });
+
+      document.getElementById("btnClearR").onclick = () => { document.getElementById("rCode").value = ""; };
+
+      async function runR() {
+        const code = document.getElementById("rCode").value.trim();
+        if (!code) return;
+        const btn = document.getElementById("btnRunR");
+        btn.disabled = true;
+        btn.textContent = "⏳ Ejecutando R...";
+        document.getElementById("rOut").textContent = "Procesando en Ubuntu...";
+        try {
+          const r = await api("/api/r/run", { method:"POST", body:JSON.stringify({ code }) });
+          const d = await r.json();
+          if (!r.ok) {
+            document.getElementById("rOut").textContent = d.detail || "Error ejecutando R";
+            return;
+          }
+          document.getElementById("elapsedBadge").textContent = `${d.elapsed_ms} ms`;
+          let combined = "";
+          if (d.stdout) combined += d.stdout;
+          if (d.stderr) combined += (combined ? "\n\n--- Mensajes / Avisos ---\n" : "") + d.stderr;
+          document.getElementById("rOut").textContent = combined || "(Ejecutado sin texto en consola)";
+
+          const area = document.getElementById("plotsArea");
+          area.innerHTML = "";
+          if (d.plots && d.plots.length) {
+            area.style.display = "flex";
+            d.plots.forEach((pUrl, idx) => {
+              const authUrl = `${pUrl}?token=${encodeURIComponent(token)}`;
+              const box = document.createElement("div");
+              box.className = "plot-box";
+              box.innerHTML = `<img src="${authUrl}" alt="Gráfico R" />`;
+              const bar = document.createElement("div");
+              bar.className = "plot-bar";
+              bar.innerHTML = `<span style="font-size:12px;font-weight:700;">🖼️ Gráfico HD #${idx+1}</span>`;
+              const acts = document.createElement("div");
+              acts.className = "row";
+              const dl = document.createElement("a");
+              dl.className = "btn sm";
+              dl.href = authUrl;
+              dl.download = `grafico_r_${idx+1}.png`;
+              dl.textContent = "⬇️ PNG";
+              acts.appendChild(dl);
+              if (navigator.share) {
+                const sh = document.createElement("button");
+                sh.className = "btn sm primary";
+                sh.textContent = "📤 Compartir";
+                sh.onclick = async () => {
+                  const resp = await fetch(authUrl);
+                  const blob = await resp.blob();
+                  const f = new File([blob], `grafico_r_${idx+1}.png`, { type:"image/png" });
+                  if (navigator.canShare && navigator.canShare({ files:[f] })) {
+                    await navigator.share({ files:[f], title:"Gráfico R Pocket" });
+                  }
+                };
+                acts.appendChild(sh);
+              }
+              bar.appendChild(acts);
+              box.appendChild(bar);
+              area.appendChild(box);
+            });
+            toast(`📊 ${d.plots.length} gráfico(s) renderizado(s)`);
+          } else {
+            area.style.display = "none";
+          }
+        } catch (_) {
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "▶ Ejecutar en R (Retina HD)";
+        }
+      }
+
+      document.getElementById("btnRunR").onclick = runR;
+    })();
+  </script>
+</body>
+</html>

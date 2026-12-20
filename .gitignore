@@ -1,0 +1,18 @@
+# Virtual environments & standalone runtimes
+.venv/
+**/runtime/
+**/.chrome-profile/
+__pycache__/
+*.py[cod]
+
+# Local credentials, session state & user runtime artifacts (never commit!)
+**/config.json
+**/data.json
+**/token.txt
+**/coder.json
+**/user-data/
+**/server-data/
+**/clipboard_history.json
+**/plots/
+*.log
+*.mobileconfig

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ubuntu Drop" />
+  <link rel="manifest" href="/manifest/drop.json?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/drop-180.png?v=2" />
+  <title>Ubuntu Drop</title>
+  <style>
+    :root {
+      --bg:#090d18; --card:#111827; --card2:#1e293b; --border:rgba(148,163,184,.18);
+      --text:#f8fafc; --muted:#94a3b8; --accent:#22d3ee; --purple:#a855f7; --green:#22c55e; --red:#ef4444;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html, body { height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; overflow:hidden; }
+    .app { display:flex; flex-direction:column; height:100dvh; padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+    header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:rgba(17,24,39,.92); border-bottom:1px solid var(--border); }
+    .brand { display:flex; align-items:center; gap:9px; font-weight:800; font-size:17px; }
+    main { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:11px; -webkit-overflow-scrolling:touch; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:13px; display:flex; flex-direction:column; gap:10px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .btn { border:1px solid var(--border); background:var(--card2); color:var(--text); font-weight:700; font-size:13.5px; padding:10px 13px; border-radius:12px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; }
+    .btn:active { transform:scale(.97); }
+    .btn.primary { background:linear-gradient(135deg,#0891b2,#7c3aed); border:none; color:#fff; }
+    .btn.green { background:rgba(34,197,94,.18); border-color:rgba(34,197,94,.45); color:#86efac; }
+    .btn.danger { background:rgba(239,68,68,.16); border-color:rgba(239,68,68,.4); color:#fca5a5; }
+    .btn.sm { font-size:12px; padding:7px 10px; border-radius:10px; }
+    .btn.active { background:rgba(34,211,238,.2); border-color:var(--accent); color:var(--accent); }
+    .grow { flex:1; }
+    .drop-zone { border:2px dashed rgba(34,211,238,.5); background:radial-gradient(circle at top,rgba(34,211,238,.12),rgba(124,58,237,.08)); border-radius:16px; padding:20px 14px; text-align:center; cursor:pointer; }
+    textarea, input { width:100%; background:#060911; border:1px solid var(--border); color:var(--text); border-radius:12px; padding:10px 12px; font-size:14px; font-family:inherit; outline:none; }
+    .file-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--card2); border-radius:12px; border:1px solid var(--border); }
+    .file-meta { min-width:0; flex:1; }
+    .file-name { font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .file-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+    .tabs { display:grid; grid-template-columns:repeat(3,1fr); background:rgba(17,24,39,.96); border-top:1px solid var(--border); padding:6px 8px; }
+    .tab { background:none; border:none; color:var(--muted); font-size:11px; font-weight:700; padding:6px; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; }
+    .tab.active { color:var(--accent); }
+    .pane { display:none; flex-direction:column; gap:11px; }
+    .pane.active { display:flex; }
+    .login { position:fixed; inset:0; background:var(--bg); z-index:99; display:none; align-items:center; justify-content:center; padding:24px; }
+    .login.show { display:flex; }
+    .toast { position:fixed; top:calc(env(safe-area-inset-top) + 56px); left:50%; transform:translateX(-50%); background:#0f172a; border:1px solid var(--accent); padding:8px 15px; border-radius:99px; font-size:12.5px; font-weight:700; opacity:0; pointer-events:none; transition:.2s; z-index:90; }
+    .toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+  <div id="loginModal" class="login">
+    <div class="card" style="width:100%;max-width:330px;text-align:center;">
+      <div style="font-size:34px;">⚡</div>
+      <div style="font-size:18px;font-weight:800;">Ubuntu Drop</div>
+      <div style="font-size:12.5px;color:var(--muted);">Ingresa tu PIN de 6 dígitos</div>
+      <input id="pinInp" type="password" inputmode="numeric" placeholder="PIN (ej. 000000)" style="text-align:center;font-size:18px;letter-spacing:3px;" />
+      <button class="btn primary" id="btnLogin">Entrar</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <header>
+      <div class="brand"><span>⚡</span><span>Ubuntu Drop</span></div>
+      <span style="font-size:11.5px;color:var(--accent);font-weight:700;">iPhone ↔ Ubuntu</span>
+    </header>
+
+    <main>
+      <!-- PANE 1: ENVIAR DESDE IPHONE A UBUNTU -->
+      <section id="pane-send" class="pane active">
+        <div class="card">
+          <div style="font-size:14px;font-weight:800;">📤 Enviar a Ubuntu (Fotos, Cámara, PDFs, Audio)</div>
+          <p style="font-size:12px;color:var(--muted);">Se guardan al instante en <code>~/UbuntuDrop/Recibidos</code> con aviso en pantalla.</p>
+          <input id="fileInput" type="file" multiple style="display:none;" />
+          <input id="camInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+          <div class="drop-zone" id="dropZone">
+            <div style="font-size:32px;margin-bottom:6px;">📲 ➡️ 🖥️</div>
+            <div style="font-weight:800;font-size:14.5px;">Toca para elegir fotos o archivos</div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">Soporta envío múltiple a velocidad Wi-Fi/Tailscale</div>
+          </div>
+          <div class="row">
+            <button class="btn primary grow" id="btnPickFiles">📁 Galería / Archivos</button>
+            <button class="btn green grow" id="btnTakePhoto">📸 Foto Directa</button>
+          </div>
+          <div id="uploadStatus" style="font-size:12.5px;color:#86efac;display:none;"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <span style="font-size:13.5px;font-weight:800;">📥 Bandeja Recibidos en Ubuntu</span>
+            <button class="btn sm" id="btnRefreshInbox">🔄</button>
+          </div>
+          <div id="inboxList" style="display:flex;flex-direction:column;gap:7px;"></div>
+        </div>
+      </section>
+
+      <!-- PANE 2: TRAER DE UBUNTU AL IPHONE -->
+      <section id="pane-browse" class="pane">
+        <div class="card">
+          <div style="font-size:13.5px;font-weight:800;">🖥️ Explorar y descargar desde Ubuntu</div>
+          <div class="row">
+            <button class="btn sm active" data-box="inbox">📥 Drop</button>
+            <button class="btn sm" data-box="downloads">⬇️ Descargas</button>
+            <button class="btn sm" data-box="docs">📄 Documentos</button>
+            <button class="btn sm" data-box="pics">🖼️ Imágenes</button>
+          </div>
+          <div class="row" id="crumbBar" style="display:none;justify-content:space-between;">
+            <span id="subpathLbl" style="font-size:11.5px;color:var(--accent);word-break:break-all;"></span>
+            <button class="btn sm" id="btnUpDir">⬆ Subir nivel</button>
+          </div>
+          <div id="browseList" style="display:flex;flex-direction:column;gap:7px;"></div>
+        </div>
+      </section>
+
+      <!-- PANE 3: PORTAPAPELES BIDIRECCIONAL -->
+      <section id="pane-clip" class="pane">
+        <div class="card">
+          <div style="font-size:14px;font-weight:800;">📋 Portapapeles en Vivo Ubuntu ↔ iPhone</div>
+          <p style="font-size:12px;color:var(--muted);">Pega aquí un texto o link para dejarlo listo con <code>Ctrl+V</code> en Ubuntu, o trae lo que copiaste en tu PC.</p>
+          <textarea id="clipText" rows="5" placeholder="Escribe o pega texto/enlace aquí..."></textarea>
+          <div class="row">
+            <button class="btn primary grow" id="btnSendClip">➡️ Enviar a Ctrl+V de Ubuntu</button>
+          </div>
+          <div class="row">
+            <button class="btn sm grow" id="btnPullClip">⬅️ Traer portapapeles de Ubuntu</button>
+            <button class="btn green sm grow" id="btnCopyIphone">📱 Copiar en mi iPhone</button>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-size:13px;font-weight:800;">🕒 Historial reciente</div>
+          <div id="clipHist" style="display:flex;flex-direction:column;gap:7px;"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabs">
+      <button class="tab active" data-pane="send"><span style="font-size:18px;">📤</span><span>Enviar</span></button>
+      <button class="tab" data-pane="browse"><span style="font-size:18px;">📂</span><span>Archivos PC</span></button>
+      <button class="tab" data-pane="clip"><span style="font-size:18px;">📋</span><span>Portapapeles</span></button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      const qs = new URLSearchParams(location.search);
+      if (qs.get("token")) {
+        localStorage.setItem("pocket_token", qs.get("token"));
+        document.cookie = `pocket_token=${encodeURIComponent(qs.get("token"))}; path=/; max-age=${86400*90}; SameSite=Lax`;
+        history.replaceState({}, "", location.pathname);
+      }
+      let token = localStorage.getItem("pocket_token") || localStorage.getItem("herdr_token") || "";
+      let currBox = "inbox";
+      let currSub = "";
+
+      const toastEl = document.getElementById("toast");
+      let tt = null;
+      function toast(m) {
+        toastEl.textContent = m; toastEl.classList.add("show");
+        clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      async function api(path, opts = {}) {
+        const headers = { ...(opts.headers || {}) };
+        if (token) headers["X-Pocket-Token"] = token;
+        const r = await fetch(path, { ...opts, headers });
+        if (r.status === 401) {
+          document.getElementById("loginModal").classList.add("show");
+          throw new Error("Auth");
+        }
+        return r;
+      }
+
+      document.getElementById("btnLogin").onclick = async () => {
+        const v = document.getElementById("pinInp").value.trim();
+        const r = await fetch("/api/auth/login", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({pin_or_token:v}) });
+        if (!r.ok) return toast("PIN incorrecto");
+        const d = await r.json();
+        token = d.token; localStorage.setItem("pocket_token", token);
+        document.getElementById("loginModal").classList.remove("show");
+        init();
+      };
+
+      document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+        document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
+        document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === "pane-" + b.dataset.pane));
+        if (b.dataset.pane === "browse") loadFiles(currBox, currSub);
+        if (b.dataset.pane === "clip") pullClip(false);
+      });
+
+      function fmtSize(b) {
+        if (b < 1024) return b + " B";
+        if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+        return (b / 1048576).toFixed(1) + " MB";
+      }
+
+      async function uploadFiles(fileList) {
+        if (!fileList || !fileList.length) return;
+        const st = document.getElementById("uploadStatus");
+        st.style.display = "block";
+        st.textContent = `⏳ Subiendo ${fileList.length} archivo(s)...`;
+        const fd = new FormData();
+        for (const f of fileList) fd.append("files", f);
+        try {
+          const r = await api("/api/drop/upload", { method:"POST", body:fd });
+          const d = await r.json();
+          st.textContent = `✅ Enviado(s): ${d.saved.map(x => x.name).join(", ")}`;
+          toast("⚡ Recibido en Ubuntu");
+          loadInbox();
+        } catch (_) {
+          st.textContent = "❌ Error al subir";
+        }
+      }
+
+      document.getElementById("dropZone").onclick = () => document.getElementById("fileInput").click();
+      document.getElementById("btnPickFiles").onclick = () => document.getElementById("fileInput").click();
+      document.getElementById("btnTakePhoto").onclick = () => document.getElementById("camInput").click();
+      document.getElementById("fileInput").onchange = e => uploadFiles(e.target.files);
+      document.getElementById("camInput").onchange = e => uploadFiles(e.target.files);
+
+      function renderFileRow(it, box, isInbox) {
+        const row = document.createElement("div");
+        row.className = "file-item";
+        const ico = it.is_dir ? "📁" : ([".png",".jpg",".jpeg",".webp",".heic"].includes(it.ext) ? "🖼️" : (it.ext === ".pdf" ? "📕" : "📄"));
+        const meta = document.createElement("div");
+        meta.className = "file-meta";
+        meta.innerHTML = `<div class="file-name">${ico} ${it.name}</div><div class="file-sub">${it.is_dir ? "Carpeta" : fmtSize(it.size)}</div>`;
+        row.appendChild(meta);
+
+        const acts = document.createElement("div");
+        acts.className = "row";
+        if (it.is_dir) {
+          row.style.cursor = "pointer";
+          row.onclick = () => loadFiles(box, it.rel);
+        } else {
+          const dlUrl = `/api/drop/download?box=${box}&rel=${encodeURIComponent(it.rel)}&token=${encodeURIComponent(token)}`;
+          const a = document.createElement("a");
+          a.className = "btn sm primary";
+          a.href = dlUrl;
+          a.textContent = "⬇️";
+          acts.appendChild(a);
+
+          if (navigator.share) {
+            const sh = document.createElement("button");
+            sh.className = "btn sm green";
+            sh.textContent = "📤";
+            sh.onclick = async () => {
+              try {
+                const resp = await fetch(dlUrl);
+                const blob = await resp.blob();
+                const file = new File([blob], it.name, { type: blob.type || "application/octet-stream" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                  await navigator.share({ files: [file], title: it.name });
+                } else {
+                  window.open(dlUrl, "_blank");
+                }
+              } catch (_) {}
+            };
+            acts.appendChild(sh);
+          }
+
+          if (isInbox) {
+            const del = document.createElement("button");
+            del.className = "btn sm danger";
+            del.textContent = "✕";
+            del.onclick = async () => {
+              await api(`/api/drop/inbox/${encodeURIComponent(it.name)}`, { method:"DELETE" });
+              loadInbox();
+            };
+            acts.appendChild(del);
+          }
+        }
+        row.appendChild(acts);
+        return row;
+      }
+
+      async function loadInbox() {
+        try {
+          const r = await api("/api/drop/files?box=inbox");
+          const d = await r.json();
+          const box = document.getElementById("inboxList");
+          box.innerHTML = "";
+          if (!d.items.length) {
+            box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px;">Bandeja vacía</div>`;
+            return;
+          }
+          d.items.filter(x => !x.is_dir).slice(0, 20).forEach(it => box.appendChild(renderFileRow(it, "inbox", true)));
+        } catch (_) {}
+      }
+      document.getElementById("btnRefreshInbox").onclick = loadInbox;
+
+      async function loadFiles(box, sub = "") {
+        currBox = box; currSub = sub;
+        document.querySelectorAll("[data-box]").forEach(b => b.classList.toggle("active", b.dataset.box === box));
+        const r = await api(`/api/drop/files?box=${box}&subpath=${encodeURIComponent(sub)}`);
+        const d = await r.json();
+        const cb = document.getElementById("crumbBar");
+        cb.style.display = d.subpath ? "flex" : "none";
+        document.getElementById("subpathLbl").textContent = "/" + d.subpath;
+        const list = document.getElementById("browseList");
+        list.innerHTML = "";
+        d.items.forEach(it => list.appendChild(renderFileRow(it, box, false)));
+      }
+
+      document.querySelectorAll("[data-box]").forEach(b => b.onclick = () => loadFiles(b.dataset.box, ""));
+      document.getElementById("btnUpDir").onclick = () => {
+        const parts = currSub.split("/").filter(Boolean);
+        parts.pop();
+        loadFiles(currBox, parts.join("/"));
+      };
+
+      async function pullClip(fillBox = true) {
+        try {
+          const r = await api("/api/drop/clipboard");
+          const d = await r.json();
+          if (fillBox && d.live) {
+            document.getElementById("clipText").value = d.live;
+            toast("⬅️ Portapapeles traído de Ubuntu");
+          }
+          renderHist(d.history || []);
+        } catch (_) {}
+      }
+
+      function renderHist(hist) {
+        const c = document.getElementById("clipHist");
+        c.innerHTML = "";
+        hist.forEach(h => {
+          const div = document.createElement("div");
+          div.className = "file-item";
+          div.innerHTML = `<div class="file-meta"><div class="file-name">${h.text.replace(/</g,"&lt;")}</div><div class="file-sub">${h.source}</div></div>`;
+          const b = document.createElement("button");
+          b.className = "btn sm";
+          b.textContent = "Usar";
+          b.onclick = () => { document.getElementById("clipText").value = h.text; };
+          div.appendChild(b);
+          c.appendChild(div);
+        });
+      }
+
+      document.getElementById("btnPullClip").onclick = () => pullClip(true);
+      document.getElementById("btnSendClip").onclick = async () => {
+        const txt = document.getElementById("clipText").value;
+        if (!txt) return;
+        const r = await api("/api/drop/clipboard", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text:txt}) });
+        const d = await r.json();
+        renderHist(d.history || []);
+        toast("✅ Listo para Ctrl+V en Ubuntu");
+      };
+      document.getElementById("btnCopyIphone").onclick = async () => {
+        const txt = document.getElementById("clipText").value;
+        if (!txt) return;
+        await navigator.clipboard.writeText(txt);
+        toast("📱 Copiado en iPhone");
+      };
+
+      function init() { loadInbox(); }
+      init();
+    })();
+  </script>
+</body>
+</html>

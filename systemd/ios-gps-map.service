@@ -1,0 +1,12 @@
+[Unit]
+Description=iOS GPS Map 3D Simulator - Desktop & Mobile Pocket (Port 8765)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/ios-gps-map/start.sh
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=default.target
