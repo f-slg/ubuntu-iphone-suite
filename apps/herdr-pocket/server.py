@@ -8,6 +8,8 @@ Herdr Pocket & Modo Cátedra Server
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import io
 import json
 import logging
@@ -27,7 +29,7 @@ import requests
 import segno
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 logging.basicConfig(
@@ -121,6 +123,112 @@ def detect_network_ips() -> dict[str, str]:
                     ips["wifi"] = ip
     ips.setdefault("wifi", "127.0.0.1")
     return ips
+
+
+def detect_tailscale_https() -> Optional[dict[str, Any]]:
+    """Return active Tailscale MagicDNS HTTPS serve mapping if configured."""
+    ts_bin = shutil.which("tailscale")
+    if not ts_bin:
+        return None
+    with suppress(Exception):
+        st_raw = subprocess.check_output([ts_bin, "status", "--json"], text=True, timeout=1.5)
+        st = json.loads(st_raw)
+        domains = st.get("CertDomains") or []
+        if not domains:
+            return None
+        domain = str(domains[0]).strip().rstrip(".")
+        srv_raw = subprocess.check_output([ts_bin, "serve", "status", "--json"], text=True, timeout=1.5)
+        srv = json.loads(srv_raw) or {}
+        web = srv.get("Web") or {}
+        if not web:
+            return None
+        return {
+            "domain": domain,
+            "herdr_port": 8443,
+            "vscode_port": 8444,
+            "suite_port": 8445,
+            "gps_port": 8446,
+        }
+    return None
+
+
+def sign_quick_action(action: str, addr: str, exp: int, secret: Optional[str] = None) -> str:
+    key = (secret if secret is not None else CONFIG["token"]).encode("utf-8")
+    msg = f"ntfy-qa-v1:{action}:{addr}:{exp}".encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def verify_quick_action(
+    action: str,
+    addr: str,
+    exp: int,
+    sig: str,
+    now_ts: Optional[int] = None,
+    secret: Optional[str] = None,
+) -> bool:
+    if not sig or not action or not addr:
+        return False
+    curr = int(time.time()) if now_ts is None else int(now_ts)
+    if int(exp) < curr:
+        return False
+    expected = sign_quick_action(action, addr, int(exp), secret=secret)
+    return hmac.compare_digest(expected, sig.strip())
+
+
+def preferred_herdr_origin() -> str:
+    ts_https = detect_tailscale_https()
+    if ts_https:
+        return f"https://{ts_https['domain']}:{ts_https['herdr_port']}"
+    ips = detect_network_ips()
+    host_ip = ips.get("tailscale") or ips.get("wifi") or "127.0.0.1"
+    return f"http://{host_ip}:{PORT}"
+
+
+def build_ntfy_payload(
+    term: dict[str, Any],
+    snippet: str = "",
+    base_origin: Optional[str] = None,
+    ttl_sec: int = 7200,
+) -> Optional[dict[str, Any]]:
+    from urllib.parse import quote
+
+    topic = (CONFIG.get("ntfy_topic") or "").strip()
+    if not topic:
+        return None
+    addr = str(term.get("address") or "test").strip()
+    where = str(term.get("where") or addr).strip()
+    agent = str(term.get("agent") or "agente").strip()
+    status = str(term.get("status") or "blocked").upper()
+    origin = (base_origin or preferred_herdr_origin()).rstrip("/")
+    exp = int(time.time()) + ttl_sec
+
+    def _qa_url(act: str) -> str:
+        sig = sign_quick_action(act, addr, exp)
+        return f"{origin}/api/quick-action/{act}?addr={quote(addr)}&exp={exp}&sig={sig}"
+
+    url_open = _qa_url("open")
+    url_cont = _qa_url("continue")
+    url_enter = _qa_url("enter")
+
+    clean_snip = snippet.strip()
+    if clean_snip:
+        msg = f"[{agent} · {addr}]\n{clean_snip[:240]}"
+    else:
+        msg = f"Agente {agent} ({addr}) detenido esperando confirmación. Mantén presionada esta alerta para responder."
+
+    return {
+        "topic": topic,
+        "title": f"Herdr {status}: {where}",
+        "message": msg,
+        "priority": 4,
+        "tags": ["warning", "robot"],
+        "click": url_open,
+        "actions": [
+            {"action": "view", "label": "Continua", "url": url_cont, "clear": True},
+            {"action": "view", "label": "Aprobar (Enter)", "url": url_enter, "clear": True},
+            {"action": "view", "label": "Ver consola", "url": url_open},
+        ],
+    }
 
 
 def make_qr_svg(url: str, scale: int = 5) -> str:
@@ -233,28 +341,31 @@ class AdminHub:
         for ws in dead:
             self.clients.discard(ws)
 
-    def _send_ntfy_push(self, term: dict[str, Any]) -> None:
-        topic = (CONFIG.get("ntfy_topic") or "").strip()
-        if not topic:
-            return
+    def _send_ntfy_push(self, term: dict[str, Any], snippet: str = "") -> bool:
+        payload = build_ntfy_payload(term, snippet=snippet)
+        if not payload:
+            return False
         server = (CONFIG.get("ntfy_server") or "https://ntfy.sh").rstrip("/")
-        ips = detect_network_ips()
-        host_ip = ips.get("tailscale") or ips.get("wifi") or "127.0.0.1"
-        url = f"http://{host_ip}:{PORT}/?token={CONFIG['token']}&term={term.get('address')}"
-        title = f"Herdr {term.get('status', 'alerta').upper()}: {term.get('where', term.get('address'))}"
-        body = f"Agente {term.get('agent')} ({term.get('address')}) requiere atención. Toca para abrir y dar Continua."
         with suppress(Exception):
-            requests.post(
-                f"{server}/{topic}",
-                data=body.encode("utf-8"),
-                headers={
-                    "Title": title,
-                    "Priority": "high",
-                    "Tags": "warning,robot",
-                    "Click": url,
-                },
-                timeout=5,
+            r = requests.post(
+                server,
+                json=payload,
+                headers={"Content-Type": "application/json; charset=utf-8"},
+                timeout=6,
             )
+            return r.ok
+        return False
+
+    async def _capture_prompt_snippet(self, addr: str) -> str:
+        if not addr or not ADDR_RE.match(addr):
+            return ""
+        with suppress(Exception):
+            code, out, _ = await run_hc("read", "--json", "--lines", "14", addr, timeout=3.5)
+            if code == 0 and out:
+                txt = ANSI_ESCAPE_RE.sub("", json.loads(out).get("text") or "")
+                lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+                return "\n".join(lines[-3:])
+        return ""
 
     async def _monitor_loop(self) -> None:
         initialized = False
@@ -282,7 +393,8 @@ class AdminHub:
                 for t in newly_blocked:
                     logger.info("Alert: terminal %s (%s) entered %s", t.get("address"), t.get("where"), t.get("status"))
                     await self.broadcast({"type": "alert", "terminal": t})
-                    await asyncio.to_thread(self._send_ntfy_push, t)
+                    snip = await self._capture_prompt_snippet(str(t.get("address") or ""))
+                    await asyncio.to_thread(self._send_ntfy_push, t, snip)
             except Exception as exc:
                 logger.debug("Monitor loop note: %s", exc)
             await asyncio.sleep(3.0)
@@ -592,7 +704,8 @@ async def download_ios_webclips(
 
     host_hdr = (request.headers.get("host") or "").split(":")[0].strip()
     ips = detect_network_ips()
-    host_ip = host_hdr if host_hdr and host_hdr not in ("127.0.0.1", "localhost") else (ips.get("tailscale") or ips.get("wifi") or "127.0.0.1")
+    ts_https = detect_tailscale_https()
+    use_ts_https = bool(ts_https and (host_hdr.endswith(".ts.net") or request.query_params.get("https") == "1"))
 
     herdr_icon = (BASE_DIR / "icon-180.png").read_bytes()
 
@@ -601,14 +714,29 @@ async def download_ios_webclips(
         return p.read_bytes() if p.exists() else herdr_icon
 
     tok = CONFIG["token"]
+    if use_ts_https and ts_https:
+        dom = ts_https["domain"]
+        herdr_u = f"https://{dom}:{ts_https['herdr_port']}/?token={tok}"
+        vsc_u = f"https://{dom}:{ts_https['vscode_port']}/?folder={Path.home()}/Documentos/GitHub"
+        suite_base = f"https://{dom}:{ts_https['suite_port']}"
+        gps_u = f"https://{dom}:{ts_https['gps_port']}/?token={tok}"
+        ident_host = dom
+    else:
+        host_ip = host_hdr if host_hdr and host_hdr not in ("127.0.0.1", "localhost") else (ips.get("tailscale") or ips.get("wifi") or "127.0.0.1")
+        herdr_u = f"http://{host_ip}:{PORT}/?token={tok}"
+        vsc_u = f"http://{host_ip}:8795/?folder={Path.home()}/Documentos/GitHub"
+        suite_base = f"http://{host_ip}:8796"
+        gps_u = f"http://{host_ip}:8765/?token={tok}"
+        ident_host = host_ip
+
     clips_spec = [
-        ("herdr.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c001", "Herdr Pocket", f"http://{host_ip}:{PORT}/?token={tok}", herdr_icon),
-        ("vscode.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c002", "VS Code", f"http://{host_ip}:8795/?folder={Path.home()}/Documentos/GitHub", _icon(f"{Path.home()}/vscode-mobile/icon-180.png")),
-        ("drop.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c003", "Ubuntu Drop", f"http://{host_ip}:8796/drop?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/drop-180.png")),
-        ("rpocket.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c004", "R Pocket", f"http://{host_ip}:8796/r?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/r-180.png")),
-        ("deck.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c005", "Ubuntu Deck", f"http://{host_ip}:8796/deck?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/deck-180.png")),
-        ("gps3d.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c006", "GPS 3D", f"http://{host_ip}:8765/?token={tok}", _icon(f"{Path.home()}/ios-gps-map/icon-180.png")),
-        ("fhir.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c007", "FHIR Pocket", f"http://{host_ip}:8796/fhir?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/fhir-180.png")),
+        ("herdr.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c001", "Herdr Pocket", herdr_u, herdr_icon),
+        ("vscode.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c002", "VS Code", vsc_u, _icon(f"{Path.home()}/vscode-mobile/icon-180.png")),
+        ("drop.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c003", "Ubuntu Drop", f"{suite_base}/drop?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/drop-180.png")),
+        ("rpocket.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c004", "R Pocket", f"{suite_base}/r?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/r-180.png")),
+        ("deck.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c005", "Ubuntu Deck", f"{suite_base}/deck?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/deck-180.png")),
+        ("gps3d.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c006", "GPS 3D", gps_u, _icon(f"{Path.home()}/ios-gps-map/icon-180.png")),
+        ("fhir.v3", "a1b2c3d4-3333-4e94-8b31-2a9f5d83c007", "FHIR Pocket", f"{suite_base}/fhir?token={tok}", _icon(f"{Path.home()}/ubuntu-pocket-suite/icons/fhir-180.png")),
     ]
 
     payload_content = [
@@ -633,7 +761,7 @@ async def download_ios_webclips(
     profile = {
         "PayloadDisplayName": "Ubuntu Suite Completa (7 Apps iPhone)",
         "PayloadDescription": "Instala Herdr Pocket, VS Code, Ubuntu Drop, R Pocket, Ubuntu Deck, GPS 3D y FHIR Pocket a pantalla completa.",
-        "PayloadIdentifier": f"io.ubuntu.pocket.webclips.{host_ip.replace('.', '-')}",
+        "PayloadIdentifier": f"io.ubuntu.pocket.webclips.{ident_host.replace('.', '-')}",
         "PayloadOrganization": "Ubuntu Workstation",
         "PayloadRemovalDisallowed": False,
         "PayloadType": "Configuration",
@@ -736,11 +864,17 @@ async def api_pairing_info(
     for net_name, ip in ips.items():
         u = f"http://{ip}:{PORT}/?token={CONFIG['token']}"
         urls[net_name] = {"ip": ip, "url": u, "qr_svg": make_qr_svg(u, scale=5)}
+    ts_https = detect_tailscale_https()
+    if ts_https:
+        dom = ts_https["domain"]
+        u_https = f"https://{dom}:{ts_https['herdr_port']}/?token={CONFIG['token']}"
+        urls["tailscale_https"] = {"ip": f"{dom}:{ts_https['herdr_port']}", "url": u_https, "qr_svg": make_qr_svg(u_https, scale=5)}
     return {
         "pin": CONFIG["pin"],
         "token": CONFIG["token"],
         "port": PORT,
         "networks": urls,
+        "tailscale_https": ts_https,
         "vscode": get_vscode_mobile_info(),
         "ntfy_topic": CONFIG.get("ntfy_topic", ""),
         "ntfy_server": CONFIG.get("ntfy_server", "https://ntfy.sh"),
@@ -755,14 +889,84 @@ async def api_save_ntfy(payload: NtfyConfigPayload) -> dict[str, Any]:
     return {"ok": True, "ntfy_topic": CONFIG["ntfy_topic"]}
 
 
+@app.post("/api/settings/ntfy-generate", dependencies=[Depends(require_admin)])
+async def api_generate_ntfy_topic() -> dict[str, Any]:
+    topic = f"herdr-{secrets.token_hex(8)}"
+    CONFIG["ntfy_topic"] = topic
+    CONFIG.setdefault("ntfy_server", "https://ntfy.sh")
+    save_config(CONFIG)
+    srv_host = CONFIG["ntfy_server"].replace("https://", "").replace("http://", "").rstrip("/")
+    return {"ok": True, "ntfy_topic": topic, "subscribe_url": f"ntfy://{srv_host}/{topic}"}
+
+
 @app.post("/api/settings/ntfy-test", dependencies=[Depends(require_admin)])
 async def api_test_ntfy() -> dict[str, Any]:
     topic = (CONFIG.get("ntfy_topic") or "").strip()
     if not topic:
-        raise HTTPException(status_code=400, detail="Configura primero un nombre de canal ntfy.")
-    dummy = {"address": "test", "where": "Prueba desde Herdr Pocket", "agent": "herdr", "status": "blocked"}
-    await asyncio.to_thread(admin_hub._send_ntfy_push, dummy)
+        raise HTTPException(status_code=400, detail="Configura o genera primero un nombre de canal ntfy.")
+    dummy = {"address": "test", "where": "Prueba accionable Herdr Pocket", "agent": "claude", "status": "blocked"}
+    ok = await asyncio.to_thread(
+        admin_hub._send_ntfy_push,
+        dummy,
+        "¿Deseas continuar con la ejecución de prueba? Mantén presionada esta notificación.",
+    )
+    if not ok:
+        raise HTTPException(status_code=502, detail="No se pudo publicar en el servidor ntfy.")
     return {"ok": True}
+
+
+@app.api_route("/api/quick-action/{action}", methods=["GET", "POST"])
+async def api_quick_action(
+    action: Literal["continue", "proceed", "enter", "open"],
+    request: Request,
+    addr: str = Query(...),
+    exp: int = Query(...),
+    sig: str = Query(...),
+) -> Response:
+    if not verify_quick_action(action, addr, exp, sig):
+        raise HTTPException(status_code=403, detail="Firma de acción rápida inválida o expirada")
+
+    from urllib.parse import quote
+
+    if action == "open":
+        target_url = "/" if addr == "test" else f"/?term={quote(addr)}"
+        resp = RedirectResponse(url=target_url, status_code=302)
+        resp.set_cookie("herdr_token", CONFIG["token"], max_age=86400 * 90, httponly=False, samesite="lax")
+        return resp
+
+    if addr != "test":
+        clean_addr = _validate_addr(addr)
+        if action == "continue":
+            code, out, err = await run_hc("send", "--json", "--force", clean_addr, "continua", timeout=10.0)
+        elif action == "proceed":
+            code, out, err = await run_hc("send", "--json", "--force", clean_addr, "si procede", timeout=10.0)
+        else:
+            code, out, err = await run_hc("keys", "--json", clean_addr, "enter", timeout=8.0)
+        if code != 0:
+            raise HTTPException(status_code=502, detail=(err or out or "Error ejecutando acción en Herdr").strip())
+        label_done = f"Orden '{action}' enviada a {clean_addr}"
+        open_href = f"/?term={quote(clean_addr)}"
+    else:
+        label_done = f"Prueba exitosa: acción '{action}' verificada con firma HMAC-SHA256"
+        open_href = "/"
+
+    if request.method == "POST":
+        return JSONResponse({"ok": True, "action": action, "address": addr, "detail": label_done})
+
+    html = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+    <title>Acción Herdr enviada</title>
+    <style>body{{margin:0;height:100dvh;display:flex;align-items:center;justify-content:center;background:#090d16;color:#f8fafc;font-family:-apple-system,system-ui,sans-serif;padding:20px;}}
+    .card{{background:#111827;border:1px solid rgba(34,197,94,.45);border-radius:20px;padding:24px;max-width:360px;text-align:center;display:flex;flex-direction:column;gap:14px;}}
+    a{{background:#22c55e;color:#04130a;font-weight:800;text-decoration:none;padding:12px;border-radius:12px;font-size:14.5px;}}</style></head>
+    <body><div class="card">
+      <div style="font-size:18px;font-weight:800;color:#86efac;">Acción ejecutada</div>
+      <div style="font-size:13.5px;color:#cbd5e1;line-height:1.45;">{label_done}</div>
+      <a href="{open_href}">Abrir consola en Herdr Pocket</a>
+    </div></body></html>"""
+    resp_html = HTMLResponse(html)
+    resp_html.set_cookie("herdr_token", CONFIG["token"], max_age=86400 * 90, httponly=False, samesite="lax")
+    return resp_html
 
 
 # --- Herdr Control Endpoints ---

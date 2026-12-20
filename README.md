@@ -3,6 +3,7 @@
 **Plano de control local, instrumentación CoreDevice en espacio de usuario y aplicaciones web aisladas entre Ubuntu y iOS.**
 
 <!-- badges: start -->
+[![CI](https://github.com/f-slg/ubuntu-iphone-suite/actions/workflows/ci.yml/badge.svg)](https://github.com/f-slg/ubuntu-iphone-suite/actions/workflows/ci.yml)
 [![Ubuntu 24.04 | 26.04](https://img.shields.io/badge/Ubuntu-24.04%20%7C%2026.04-0F2233.svg)](https://ubuntu.com/)
 [![iOS 17–27+](https://img.shields.io/badge/iOS-17%20a%2027%2B-0F2233.svg)](https://developer.apple.com/documentation/coredevice)
 [![CoreDevice RSD](https://img.shields.io/badge/transporte-Userspace%20RSD-2a78d6.svg)](#emparejamiento-de-coredevice-sin-privilegios)
@@ -262,6 +263,44 @@ repositorios recorre directorios con nombres asociados a FHIR exclusivamente en
 modo lectura para cargar ejemplos `Bundle`, `Patient` u `Observation` sin tocar
 el árbol de trabajo de Git.
 
+### 6. Notificaciones accionables firmadas (HMAC-SHA256) y TLS vía `tailscale serve`
+
+Cuando el lazo supervisor de `herdr-pocket` detecta que una sesión PTY entra en
+estado `blocked` o `error`, captura las últimas líneas útiles del búfer sin
+secuencias ANSI y publica un objeto JSON UTF-8 hacia el servidor `ntfy`. Para no
+transmitir jamás el token maestro ni el PIN a través de un relé de notificaciones
+externo, cada botón de acción (`Continua`, `Aprobar (Enter)`, `Ver consola`) se
+firma individualmente con una capacidad temporal acotada por acción, dirección de
+terminal y marca de expiración (`HMAC-SHA256(token, "ntfy-qa-v1:{action}:{addr}:{exp}")`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant PTY as Sesión Herdr (hc)
+    participant Hub as AdminHub (:8788)
+    participant Relay as Servidor ntfy (JSON UTF-8)
+    participant Lock as Pantalla bloqueada iOS
+    participant TLS as Tailscale Serve TLS (:8443-:8446)
+
+    Hub->>PTY: Sondeo hc ls --json (detecta transición a blocked)
+    Hub->>PTY: hc read --lines 14 (extrae prompt limpio)
+    Hub->>Hub: Firma URLs efímeras HMAC-SHA256 (sin token maestro)
+    Hub->>Relay: POST JSON (mensaje + 3 acciones view acotadas)
+    Relay-->>Lock: Push APNs con botones de respuesta rápida
+    Lock->>TLS: Pulsación prolongada -> GET /api/quick-action/continue?addr=...&exp=...&sig=...
+    TLS->>Hub: Reenvío sobre WireGuard / TLS Let's Encrypt del tailnet
+    Hub->>Hub: Verifica expiración y hmac.compare_digest
+    Hub->>PTY: hc send --force <addr> "continua"
+```
+
+De forma complementaria, el guion `scripts/activar-https-tailscale.sh` consulta
+los dominios `CertDomains` del nodo en `tailscale status --json` y configura
+proxies TLS locales en segundo plano (`tailscale serve --bg --https=8443..8446`)
+hacia `127.0.0.1:8788`, `:8795`, `:8796` y `:8765`. Cuando `herdr-pocket`
+detecta dicha configuración activa, emite automáticamente las siete entradas del
+perfil `.mobileconfig` bajo `https://<nodo>.<tailnet>.ts.net`, habilitando
+`SecureContext` completo en WebKit sin instalar certificados raíz manuales.
+
 ## Instalación
 
 La instalación despliega copias operativas independientes en el directorio
@@ -381,8 +420,27 @@ ubuntu-iphone-suite/
 │   └── vscode-mobile/               # Configuración móvil y arranque de code-server
 ├── scripts/
 │   ├── activar-tailscale-remoto.sh  # Activación de red mallada e impresión de QR 100.x.y.z
+│   ├── activar-https-tailscale.sh   # Configuración de proxies TLS Let's Encrypt con tailscale serve
 │   └── pausar-tailscale-remoto.sh   # Desconexión temporal de interfaz Tailscale
-└── systemd/                         # Plantillas portables systemd --user (especificador %h)
+├── systemd/                         # Plantillas portables systemd --user (especificador %h)
+├── tests/                           # Batería pytest (firmas HMAC, WebClips, FHIR R4, confinamiento y auditoría)
+└── .github/workflows/ci.yml         # Integración continua con ShellCheck, Node y pytest
+```
+
+## Verificación continua y pruebas
+
+El flujo `.github/workflows/ci.yml` valida en cada cambio la sintaxis de los
+guiones POSIX/Bash mediante `shellcheck -S error`, comprueba los bloques
+JavaScript incrustados con `node --check`, verifica que todos los íconos iOS sean
+matrices PNG RGB opacas sin canal alfa, audita la ausencia de rutas personales o
+secretos y ejecuta la batería funcional de `pytest`:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 uv run --no-project \
+  --with pytest --with httpx --with fastapi --with uvicorn \
+  --with segno --with requests --with psutil --with pillow \
+  --with python-multipart \
+  pytest -v -p no:cacheprovider
 ```
 
 ## Autoría y licencia

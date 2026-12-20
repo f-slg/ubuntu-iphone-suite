@@ -30,6 +30,7 @@ for app in herdr-pocket ubuntu-pocket-suite ios-gps-map iphone-mirror vscode-mob
 done
 
 cp "$REPO_DIR/scripts/activar-tailscale-remoto.sh" "$HOME/herdr-pocket/"
+cp "$REPO_DIR/scripts/activar-https-tailscale.sh" "$HOME/herdr-pocket/"
 cp "$REPO_DIR/scripts/pausar-tailscale-remoto.sh" "$HOME/herdr-pocket/"
 cp "$REPO_DIR/assets/icons/tailscale-512.png" "$HOME/herdr-pocket/tailscale-icon.png"
 chmod +x "$HOME/herdr-pocket/"*.sh
@@ -123,7 +124,11 @@ Icon=$HOME/herdr-pocket/tailscale-icon.png
 Terminal=false
 Categories=Network;
 StartupNotify=true
-Actions=PauseTailscale;
+Actions=EnableHttps;PauseTailscale;
+
+[Desktop Action EnableHttps]
+Name=Activar HTTPS TLS (Tailscale Serve)
+Exec=$TERM_BIN -- $HOME/herdr-pocket/activar-https-tailscale.sh
 
 [Desktop Action PauseTailscale]
 Name=Pausar conexión remota (Tailscale Down)

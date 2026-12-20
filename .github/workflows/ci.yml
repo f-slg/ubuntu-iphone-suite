@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Static Audit & Pytest Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js (for inline JS syntax check)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Run ShellCheck on all Bash scripts
+        run: |
+          shellcheck -S error install.sh scripts/*.sh apps/*/*.sh
+
+      - name: Run pytest suite (HMAC auth, WebClips, FHIR R4, Path confinement & PII audit)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          uv run --no-project \
+            --with pytest \
+            --with httpx \
+            --with fastapi \
+            --with uvicorn \
+            --with segno \
+            --with requests \
+            --with psutil \
+            --with pillow \
+            --with python-multipart \
+            pytest -v -p no:cacheprovider

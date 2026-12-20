@@ -554,14 +554,18 @@
         </div>
 
         <div class="card">
-          <div style="font-size:14px;font-weight:800;">🔔 Alertas Push cuando Herdr se bloquea (ntfy)</div>
-          <p style="font-size:12px;color:var(--muted);line-height:1.4;">
-            Instala la app gratuita <strong>ntfy</strong> en la App Store, suscríbete a un nombre de canal único (ej. <code>herdr-canal-8492</code>) y escríbelo aquí para que tu iPhone vibre cuando un agente pida atención.
+          <div style="font-size:14px;font-weight:800;">🔔 Alertas Push Accionables (ntfy + Firma HMAC)</div>
+          <p style="font-size:12px;color:var(--muted);line-height:1.42;">
+            Recibe en la pantalla bloqueada del iPhone la pregunta exacta del agente detenido y mantén presionada la alerta para tocar <strong>Continua</strong>, <strong>Aprobar (Enter)</strong> o <strong>Ver consola</strong> sin exponer tu token maestro.
           </p>
-          <input id="ntfyTopicInput" type="text" placeholder="ej. herdr-mi-canal-privado" />
           <div class="row">
-            <button class="btn primary sm grow" id="btnSaveNtfy">Guardar canal</button>
-            <button class="btn amber sm" id="btnTestNtfy">🔔 Probar alerta</button>
+            <input id="ntfyTopicInput" class="grow" type="text" placeholder="Canal privado ntfy..." />
+            <button class="btn sm" id="btnGenNtfy" title="Generar canal aleatorio privado">🎲 Generar</button>
+          </div>
+          <div class="row">
+            <button class="btn primary sm grow" id="btnSaveNtfy">Guardar</button>
+            <a class="btn green sm grow" id="btnOpenNtfyApp" href="ntfy://ntfy.sh" style="text-decoration:none;display:none;">📲 Suscribir en ntfy</a>
+            <button class="btn amber sm" id="btnTestNtfy">🔔 Probar</button>
           </div>
         </div>
       </section>
@@ -1160,12 +1164,15 @@
           const d = await r.json();
           state.pairingData = d;
           document.getElementById("ntfyTopicInput").value = d.ntfy_topic || "";
+          syncNtfyDeepLink(d.ntfy_topic || "", d.ntfy_server || "https://ntfy.sh");
           const sw = document.getElementById("netSwitchRow");
           sw.innerHTML = "";
           Object.keys(d.networks || {}).forEach((k) => {
             const b = document.createElement("button");
             b.className = `btn sm ${k === state.selectedNet ? "active" : ""}`;
-            b.textContent = k === "tailscale" ? `🌐 Tailscale (${d.networks[k].ip})` : `📶 Wi-Fi (${d.networks[k].ip})`;
+            b.textContent = k === "tailscale_https"
+              ? `🔒 HTTPS Tailscale`
+              : (k === "tailscale" ? `🌐 Tailscale (${d.networks[k].ip})` : `📶 Wi-Fi (${d.networks[k].ip})`);
             b.addEventListener("click", () => {
               state.selectedNet = k;
               loadPairingInfo();
@@ -1198,13 +1205,43 @@
         if (r.ok) showToast("⏹ Transmisión de espejo detenida");
       });
 
+      function syncNtfyDeepLink(topic, srv = "https://ntfy.sh") {
+        const link = document.getElementById("btnOpenNtfyApp");
+        if (!link) return;
+        const clean = (topic || "").trim();
+        if (!clean) {
+          link.style.display = "none";
+          return;
+        }
+        const host = (srv || "https://ntfy.sh").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+        link.href = `ntfy://${host}/${encodeURIComponent(clean)}`;
+        link.style.display = "inline-flex";
+      }
+
+      document.getElementById("ntfyTopicInput").addEventListener("input", (e) => {
+        syncNtfyDeepLink(e.target.value);
+      });
+
+      document.getElementById("btnGenNtfy").addEventListener("click", async () => {
+        haptic(18);
+        const r = await apiFetch("/api/settings/ntfy-generate", { method: "POST" });
+        if (!r.ok) return showToast("Error generando canal");
+        const d = await r.json();
+        document.getElementById("ntfyTopicInput").value = d.ntfy_topic;
+        syncNtfyDeepLink(d.ntfy_topic);
+        showToast("🎲 Canal privado generado y guardado");
+      });
+
       document.getElementById("btnSaveNtfy").addEventListener("click", async () => {
         const topic = document.getElementById("ntfyTopicInput").value.trim();
         const r = await apiFetch("/api/settings/ntfy", {
           method: "POST",
           body: JSON.stringify({ ntfy_topic: topic }),
         });
-        if (r.ok) showToast(topic ? "✅ Canal ntfy guardado" : "Alertas ntfy desactivadas");
+        if (r.ok) {
+          syncNtfyDeepLink(topic);
+          showToast(topic ? "✅ Canal ntfy guardado" : "Alertas ntfy desactivadas");
+        }
       });
 
       document.getElementById("btnTestNtfy").addEventListener("click", async () => {
