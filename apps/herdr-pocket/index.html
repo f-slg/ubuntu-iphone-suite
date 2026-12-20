@@ -564,8 +564,11 @@
           </div>
           <div class="row">
             <button class="btn primary sm grow" id="btnSaveNtfy">Guardar</button>
-            <a class="btn green sm grow" id="btnOpenNtfyApp" href="ntfy://ntfy.sh" style="text-decoration:none;display:none;">📲 Suscribir en ntfy</a>
+            <button class="btn green sm grow" id="btnCopyNtfyTopic" style="display:none;">📋 Copiar canal</button>
             <button class="btn amber sm" id="btnTestNtfy">🔔 Probar</button>
+          </div>
+          <div id="ntfyIosHint" style="display:none;font-size:11.5px;color:#86efac;line-height:1.4;">
+            En la app <strong>ntfy</strong> de tu iPhone toca <strong>+</strong> (arriba a la derecha), pega este canal y pulsa <strong>Subscribe</strong>.
           </div>
         </div>
       </section>
@@ -1205,18 +1208,25 @@
         if (r.ok) showToast("⏹ Transmisión de espejo detenida");
       });
 
-      function syncNtfyDeepLink(topic, srv = "https://ntfy.sh") {
-        const link = document.getElementById("btnOpenNtfyApp");
-        if (!link) return;
+      function syncNtfyDeepLink(topic) {
+        const btn = document.getElementById("btnCopyNtfyTopic");
+        const hint = document.getElementById("ntfyIosHint");
+        if (!btn) return;
         const clean = (topic || "").trim();
-        if (!clean) {
-          link.style.display = "none";
-          return;
-        }
-        const host = (srv || "https://ntfy.sh").replace(/^https?:\/\//, "").replace(/\/+$/, "");
-        link.href = `ntfy://${host}/${encodeURIComponent(clean)}`;
-        link.style.display = "inline-flex";
+        btn.style.display = clean ? "inline-flex" : "none";
+        if (hint) hint.style.display = clean ? "block" : "none";
       }
+
+      document.getElementById("btnCopyNtfyTopic").addEventListener("click", async () => {
+        const clean = document.getElementById("ntfyTopicInput").value.trim();
+        if (!clean) return;
+        try {
+          await navigator.clipboard.writeText(clean);
+          showToast("📋 Canal copiado: ábrelo con '+' en la app ntfy");
+        } catch (_) {
+          prompt("Copia este nombre de canal para la app ntfy:", clean);
+        }
+      });
 
       document.getElementById("ntfyTopicInput").addEventListener("input", (e) => {
         syncNtfyDeepLink(e.target.value);
